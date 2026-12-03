@@ -1,35 +1,66 @@
-@import './base.css';
+:root {
+  --bg: #efeae2;
+  --surface: #ffffff;
+  --ink: #1f1c19;
+  --ink-2: rgb(31 28 25 / 0.56);
+  --ink-3: rgb(31 28 25 / 0.34);
+  --line: rgb(31 28 25 / 0.1);
 
+  --font:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang TC', 'Noto Sans TC',
+    'Microsoft JhengHei', system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow: rgb(31 28 25 / 0.14);
+  --scrim: rgb(31 28 25 / 0.28);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #181715;
+  --surface: #262422;
+  --ink: #f1ece4;
+  --ink-2: rgb(241 236 228 / 0.6);
+  --ink-3: rgb(241 236 228 / 0.38);
+  --line: rgb(241 236 228 / 0.1);
+  --shadow: rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.55);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+  height: 100%;
+  margin: 0;
 }
 
-a,
-.green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
+button {
+  font: inherit;
+  color: inherit;
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
-
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
+button:focus-visible {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 3px;
 }
