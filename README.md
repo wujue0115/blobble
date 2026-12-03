@@ -73,3 +73,7 @@ pnpm test:e2e --debug
 ```sh
 pnpm lint
 ```
+
+## License
+
+[MIT](LICENSE) Copyright (c) 2026-PRESENT Wujue.
