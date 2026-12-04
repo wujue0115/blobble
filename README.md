@@ -1,79 +1,39 @@
-# blobble
+<br>
 
-This template should help get you started developing with Vue 3 in Vite.
+<p align="center">
+  <img src="./public/favicon.svg" width="96" alt="Blobble logo">
+</p>
 
-## Recommended IDE Setup
+<h1 align="center">Blobble</h1>
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+<p align="center">
+  Use chopsticks to gather the oil drops on a bowl of soup into one big drop, as fast as you can.
+</p>
 
-This project replaces its workspace TypeScript package with [typescript-native-bridge](https://github.com/johnsoncodehk/typescript-native-bridge). Command-line tools use the bridge automatically. To use it in VS Code after installing dependencies, accept the prompt to use the workspace TypeScript version. If the prompt does not appear, run **TypeScript: Select TypeScript Version** and choose **Use Workspace Version**.
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+</p>
 
-## Recommended Browser Setup
+<br>
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+<p align="center">
+  <img src="./public/og.png" width="720" alt="Blobble gameplay">
+</p>
 
-## Type Support for `.vue` Imports in TS
+Every kid has done it: nudge the little drops of oil floating on a bowl of soup together with your chopsticks until they all become one big drop. Blobble turns that into a timed challenge. Every bowl can be shared as a link, so friends can play the exact same bowl and see who is fastest.
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+## How to play
 
-## Customize configuration
+- Press the mouse button or touch the screen to dip the chopsticks into the soup; let go to lift them out. The pointer sits on the round hand holding the chopsticks, and the tip reaches ahead of it, so your finger never hides the oil you are moving.
+- Move slowly and the oil clings to the chopsticks and follows along. Move too fast and it tears apart, or the chopsticks slide right through it.
+- When two drops touch they usually merge quickly, but about 40% of the time a thin film of soup keeps them apart and they stick together along a seam. Poke the seam with the chopsticks to make them pop into one.
+- The bowl is done once all the oil is a single drop, and your time is shown.
+- Keyboard shortcuts: `R` for a new bowl, `D` to switch between light and dark.
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+## Features
 
-## Project Setup
-
-```sh
-pnpm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
-pnpm dev
-```
-
-### Type-Check, Compile and Minify for Production
-
-```sh
-pnpm build
-```
-
-### Run Unit Tests with [Vitest](https://vitest.dev/)
-
-```sh
-pnpm test:unit
-```
-
-### Run End-to-End Tests with [Playwright](https://playwright.dev)
-
-```sh
-# Install browsers for the first run
-npx playwright install
-
-# When testing on CI, must build the project first
-pnpm build
-
-# Runs the end-to-end tests
-pnpm test:e2e
-# Runs the tests only on Chromium
-pnpm test:e2e --project=chromium
-# Runs the tests of a specific file
-pnpm test:e2e tests/example.spec.ts
-# Runs the tests in debug mode
-pnpm test:e2e --debug
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-pnpm lint
-```
-
-## License
-
-[MIT](LICENSE) Copyright (c) 2026-PRESENT Wujue.
+- **Real soup and oil simulation**: each drop is a cluster of particles held together by surface tension (double density relaxation, Clavet et al. 2005), so stretching, tearing, merging and the wobble afterwards all emerge naturally. The chopsticks stir the soup underneath, and the soup carries the oil.
+- **Drops that stick without merging**: the film of soup trapped between two drops is simulated. Proteins in the broth slow down how fast it drains (the Marangoni effect), so two drops can sit side by side until the film is poked, squeezed, or eventually breaks on its own.
+- **Rendered with WebGL**: the oil is splatted into a density field, then a shader draws the clear oil, the bright rims, ripples and the chopsticks.
+- **Share the same bowl**: every bowl comes from a seed. A shared link carries the seed and your time, so friends open the exact same bowl. Share cards follow the light or dark theme and can be posted to LINE, Threads, Facebook, X or Instagram.
+- **No audio files**: the "plop" of a merge and the finishing chime are synthesized live with Web Audio.
