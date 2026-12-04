@@ -1,5 +1,10 @@
 export const MAX_RIPPLES = 16
 
+/** Unit vector from the chopstick tip back towards the hand, in bowl units (y up). */
+export const STICK_DIR = { x: 0.62 / Math.hypot(0.62, 0.78), y: -0.78 / Math.hypot(0.62, 0.78) }
+/** Distance from the chopstick tip to the hand under the pointer, in bowl units. */
+export const GRIP = 0.72
+
 /* ------------------------------------------------------------------ */
 /* Pass 1: splat oil particles into a density field.                   */
 /* ------------------------------------------------------------------ */
@@ -139,39 +144,67 @@ float skyReflection(vec2 p, vec3 n) {
   return win;
 }
 
+// Paints one cartoon shape (soft shading plus a thin darker outline) over col.
+void paint(inout vec4 col, float d, float r, vec3 base) {
+  float aa = 1.5 / uScale;
+  float m = 1.0 - smoothstep(-aa, aa, d);
+  if (m <= 0.0) return;
+  float depth = clamp(-d / r, 0.0, 1.0);
+  vec3 c = base * (0.84 + 0.16 * sqrt(depth));
+  float edge = 1.0 - smoothstep(0.0, 2.2 / uScale, -d);
+  c = mix(c, base * 0.62, edge * 0.8);
+  col = vec4(mix(col.rgb, c, m), max(col.a, m));
+}
+
+const vec2 STICK_DIR = vec2(${STICK_DIR.x.toFixed(6)}, ${STICK_DIR.y.toFixed(6)});
+const float GRIP = ${GRIP.toFixed(6)};
+const float HAND_R = 0.1;
+
+// A single round cartoon hand holding a pair of chopsticks.
+// The hand's centre (under the pointer) sits GRIP behind the tip.
 vec4 chopsticks(vec2 p, out float shadow) {
   shadow = 0.0;
   if (uTip.w < 0.5) return vec4(0.0);
 
   float lift = 1.0 - uTip.z;
-  vec2 dir = normalize(vec2(0.62, -0.78));
+  vec2 dir = STICK_DIR;
   vec2 side = vec2(-dir.y, dir.x);
+  vec2 hand = uTip.xy + dir * GRIP;
   vec2 tip = uTip.xy + vec2(0.0, lift * 0.02);
-  float len = 3.0;
+  const float LEN = 1.1;
+
+  // One soft shadow for the hand and sticks, further away while lifted.
+  vec2 so = vec2(0.035, -0.05) * (0.25 + lift);
+  float hs = length(p - so - hand) - HAND_R;
+  shadow = (1.0 - smoothstep(-0.02, 0.04 + lift * 0.03, hs)) * 0.18;
 
   vec4 col = vec4(0.0);
   for (int k = 0; k < 2; k++) {
-    vec2 a = tip + side * float(k) * 0.045 + dir * float(k) * 0.02;
-    vec2 b = a + dir * len + side * float(k) * 0.12;
+    // The two sticks straddle the line from the tip to the hand, so the hand sits between them.
+    float sk = float(k) - 0.5;
+    vec2 a = tip + side * sk * 0.035 + dir * float(k) * 0.02;
+    vec2 b = a + dir * LEN + side * sk * 0.06;
     float t;
-    float d = capsule(p, a, b, 0.011, 0.034, t);
+    float d = capsule(p, a, b, 0.009, 0.022, t);
 
-    vec2 so = vec2(0.035, -0.05) * (0.25 + lift);
     float ts;
-    float ds = capsule(p, a + so, b + so, 0.011, 0.034, ts);
+    float ds = capsule(p, a + so, b + so, 0.009, 0.022, ts);
     shadow = max(shadow, (1.0 - smoothstep(-0.01, 0.03 + lift * 0.02, ds)) * 0.16);
 
     float aa = 1.5 / uScale;
     float m = 1.0 - smoothstep(-aa, aa, d);
     if (m <= 0.0) continue;
 
-    float across = clamp(-d / mix(0.011, 0.034, t), 0.0, 1.0);
+    float across = clamp(-d / mix(0.009, 0.022, t), 0.0, 1.0);
     vec3 wood = mix(vec3(0.72, 0.56, 0.38), vec3(0.9, 0.78, 0.6), across);
-    wood *= 0.92 + 0.08 * noise(vec2(t * 160.0, float(k) * 7.0));
+    wood *= 0.92 + 0.08 * noise(vec2(t * 60.0, float(k) * 7.0));
     // The dipped end is wet and darker.
-    wood *= 1.0 - uTip.z * 0.25 * (1.0 - smoothstep(0.0, 0.015, t));
+    wood *= 1.0 - uTip.z * 0.25 * (1.0 - smoothstep(0.0, 0.04, t));
     col = vec4(mix(col.rgb, wood, m), max(col.a, m));
   }
+
+  vec3 skin = mix(vec3(0.98, 0.84, 0.72), vec3(0.86, 0.7, 0.58), uDark);
+  paint(col, length(p - hand) - HAND_R, HAND_R, skin);
   return col;
 }
 

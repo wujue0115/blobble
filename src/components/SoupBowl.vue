@@ -3,15 +3,11 @@ import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useTheme } from '@/composables/theme'
 import { SoupAudio } from '@/game/audio'
 import { SoupRenderer } from '@/game/renderer'
+import { GRIP, STICK_DIR } from '@/game/shaders'
 import { STEP, Soup, type SoupEvent, type Tip } from '@/game/soup'
 import { useGameStore } from '@/stores/game'
 
 const MAX_FRAME = 0.05
-/**
- * The chopstick tip is drawn this many CSS pixels above the pointer, so the
- * finger (or hand on a mouse) never hides the oil being dragged.
- */
-const TIP_LIFT = 44
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +33,7 @@ let clock = 0
 let lastTrailRipple = 0
 let wasComplete = false
 
-// Pointer state, in bowl units.
+// Chopstick tip under the pointer's hand, in bowl units.
 const pointer = { x: 0, y: 0, down: false, visible: false, id: -1 }
 // Tip position as seen by the simulation, smoothed over frames.
 const tip: Tip = { x: 0, y: 0, vx: 0, vy: 0, down: false }
@@ -159,9 +155,11 @@ defineExpose({ capture })
 function updatePointer(e: PointerEvent) {
   if (!renderer || !canvasRef.value) return
   const rect = canvasRef.value.getBoundingClientRect()
-  const p = renderer.toBowl(e.clientX - rect.left, e.clientY - rect.top - TIP_LIFT)
-  pointer.x = p.x
-  pointer.y = p.y
+  // The pointer holds the hand; the tip reaches GRIP ahead of it, so a finger
+  // on a phone never hides the oil being dragged.
+  const hand = renderer.toBowl(e.clientX - rect.left, e.clientY - rect.top)
+  pointer.x = hand.x - STICK_DIR.x * GRIP
+  pointer.y = hand.y - STICK_DIR.y * GRIP
 }
 
 function onPointerDown(e: PointerEvent) {
