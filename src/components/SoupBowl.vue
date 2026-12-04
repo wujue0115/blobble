@@ -21,7 +21,6 @@ const game = useGameStore()
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 
 const audio = new SoupAudio()
-audio.muted = game.muted
 
 let renderer: SoupRenderer | null = null
 let soup = new Soup({ seed: game.seed })
@@ -140,15 +139,11 @@ function draw(showTip: boolean) {
   )
 }
 
-/** Snapshot of the bowl (without the chopsticks) for share images. */
+/** Snapshot of the bowl (without the chopsticks), in the page theme, for share images. */
 function capture() {
   if (!renderer) return null
-  // Share cards are always light, whatever the page theme.
-  renderer.dark = 0
   draw(false)
-  const bowl = renderer.captureBowl()
-  applyTheme()
-  return bowl
+  return renderer.captureBowl()
 }
 
 defineExpose({ capture })
@@ -220,10 +215,6 @@ onBeforeUnmount(() => {
 })
 
 watch(() => game.seed, pourNewBowl)
-watch(
-  () => game.muted,
-  (m) => (audio.muted = m),
-)
 </script>
 
 <template>

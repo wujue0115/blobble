@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { siFacebook, siInstagram, siLine, siThreads, siX } from 'simple-icons'
 import AppIcon from '@/components/AppIcon.vue'
+import { useTheme } from '@/composables/theme'
 import {
   SHARE_TARGETS,
   bowlLink,
@@ -16,6 +17,7 @@ const props = defineProps<{
   capture: () => HTMLCanvasElement | null
 }>()
 const emit = defineEmits<{ close: [] }>()
+const { theme } = useTheme()
 
 const link = computed(() => bowlLink(props.seed, props.result))
 const text = computed(() => shareMessage(props.result))
@@ -37,7 +39,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey)
   const bowl = props.capture()
   if (!bowl) return
-  const blob = await composeCard(bowl, link.value, props.result)
+  const blob = await composeCard(bowl, link.value, props.result, theme.value)
   imageFile.value = new File([blob], 'blobble.png', { type: 'image/png' })
   previewUrl.value = URL.createObjectURL(blob)
   canShareFiles.value = !!navigator.canShare?.({ files: [imageFile.value] })

@@ -5,7 +5,6 @@
 export class SoupAudio {
   private ctx: AudioContext | null = null
   private lastPlop = 0
-  muted = false
 
   /** Call from a pointer/keyboard handler: browsers only allow audio after a gesture. */
   unlock() {
@@ -14,7 +13,7 @@ export class SoupAudio {
   }
 
   private ready() {
-    return !this.muted && this.ctx && this.ctx.state === 'running' ? this.ctx : null
+    return this.ctx && this.ctx.state === 'running' ? this.ctx : null
   }
 
   private tone(

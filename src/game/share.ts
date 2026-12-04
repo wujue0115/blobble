@@ -53,15 +53,26 @@ export const SHARE_TARGETS: ShareTarget[] = [
 ]
 
 const FONT = `-apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif`
-const BG = '#efeae2'
-const INK = '#1f1c19'
-const INK_SOFT = 'rgb(31 28 25 / 0.45)'
+/** Card colours per theme, matching the page (--bg, --ink). */
+const PALETTE = {
+  light: { bg: '#efeae2', ink: '#1f1c19', soft: 'rgb(31 28 25 / 0.45)' },
+  dark: { bg: '#181715', ink: '#f1ece4', soft: 'rgb(241 236 228 / 0.5)' },
+} as const
+
+export type CardTheme = keyof typeof PALETTE
 
 /**
  * Draws a 1080×1350 (4:5, fits an Instagram post or story) card: the
- * challenge on top, the bowl below it and where to play at the bottom.
+ * challenge on top, the bowl below it and where to play at the bottom, in the
+ * light or dark theme (the bowl should be captured in the same theme).
  */
-export function composeCard(bowl: HTMLCanvasElement, link: string, result?: ShareResult) {
+export function composeCard(
+  bowl: HTMLCanvasElement,
+  link: string,
+  result?: ShareResult,
+  theme: CardTheme = 'light',
+) {
+  const { bg: BG, ink: INK, soft: INK_SOFT } = PALETTE[theme]
   const W = 1080
   const H = 1350
   const canvas = document.createElement('canvas')

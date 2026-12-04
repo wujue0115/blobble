@@ -1,10 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
-const MUTE_KEY = 'blobble:muted'
 const BEST_KEY = 'blobble:best-time'
-// Scores used to be stroke counts; drop the old record.
+// Scores used to be stroke counts, and sound could be muted; drop the old settings.
 localStorage.removeItem('blobble:best-strokes')
+localStorage.removeItem('blobble:muted')
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
 
@@ -40,7 +40,6 @@ export const useGameStore = defineStore('game', () => {
   const blobCount = ref(0)
   const startedAt = ref<number | null>(null)
   const finishedAt = ref<number | null>(null)
-  const muted = ref(localStorage.getItem(MUTE_KEY) === '1')
   /** Fastest finish, in whole seconds. */
   const bestTime = ref<number | null>(Number(localStorage.getItem(BEST_KEY)) || null)
 
@@ -52,8 +51,6 @@ export const useGameStore = defineStore('game', () => {
       ? Math.floor((finishedAt.value - startedAt.value) / 1000)
       : null,
   )
-
-  watch(muted, (value) => localStorage.setItem(MUTE_KEY, value ? '1' : '0'))
 
   // Keep the address bar pointing at the bowl on screen, so copying it shares this bowl.
   watch(
@@ -98,7 +95,6 @@ export const useGameStore = defineStore('game', () => {
     blobCount,
     startedAt,
     finishedAt,
-    muted,
     bestTime,
     isStarted,
     isFinished,
