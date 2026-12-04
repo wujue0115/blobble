@@ -61,34 +61,20 @@ const PALETTE = {
 
 export type CardTheme = keyof typeof PALETTE
 
-export type CardFormat = 'post' | 'story'
-
 /**
- * Where things sit on each card. A post is 4:5 (Instagram feed, LINE…); a
- * story is 9:16 and keeps clear of the bars Instagram draws at the top and
- * bottom of a story.
- */
-const LAYOUT = {
-  post: { height: 1350, text: 0, bowlSize: 760, bowlTop: 470, footer: 1296 },
-  story: { height: 1920, text: 300, bowlSize: 860, bowlTop: 780, footer: 1720 },
-} as const
-
-/**
- * Draws a 1080-wide card: the challenge on top, the bowl below it and where to
- * play at the bottom, in the light or dark theme (the bowl should be captured
- * in the same theme).
+ * Draws a 1080×1350 (4:5, fits an Instagram post or story) card: the
+ * challenge on top, the bowl below it and where to play at the bottom, in the
+ * light or dark theme (the bowl should be captured in the same theme).
  */
 export function composeCard(
   bowl: HTMLCanvasElement,
   link: string,
   result?: ShareResult,
   theme: CardTheme = 'light',
-  format: CardFormat = 'post',
 ) {
   const { bg: BG, ink: INK, soft: INK_SOFT } = PALETTE[theme]
-  const L = LAYOUT[format]
   const W = 1080
-  const H = L.height
+  const H = 1350
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -99,29 +85,28 @@ export function composeCard(
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  const t = L.text
   if (result) {
     ctx.fillStyle = INK_SOFT
     ctx.font = `500 38px ${FONT}`
-    ctx.fillText('我的成績', W / 2, t + 150)
+    ctx.fillText('我的成績', W / 2, 150)
     ctx.fillStyle = INK
     ctx.font = `700 190px ${FONT}`
-    ctx.fillText(result.time, W / 2, t + 330)
+    ctx.fillText(result.time, W / 2, 330)
     ctx.font = `500 46px ${FONT}`
-    ctx.fillText('同一碗，你能更快嗎？', W / 2, t + 410)
+    ctx.fillText('同一碗，你能更快嗎？', W / 2, 410)
   } else {
     ctx.fillStyle = INK
     ctx.font = `700 84px ${FONT}`
-    ctx.fillText('你能多快把油花', W / 2, t + 200)
-    ctx.fillText('連成一顆？', W / 2, t + 300)
+    ctx.fillText('你能多快把油花', W / 2, 200)
+    ctx.fillText('連成一顆？', W / 2, 300)
     ctx.fillStyle = INK_SOFT
     ctx.font = `400 38px ${FONT}`
-    ctx.fillText('用筷子把湯上的油花合成一大顆', W / 2, t + 380)
+    ctx.fillText('用筷子把湯上的油花合成一大顆', W / 2, 380)
   }
 
   // The bowl with its soft shadow, cropped to a circle so no square edge shows.
-  const size = L.bowlSize
-  const top = L.bowlTop
+  const size = 760
+  const top = 470
   ctx.save()
   ctx.beginPath()
   ctx.arc(W / 2, top + size / 2, size * 0.5, 0, Math.PI * 2)
@@ -137,7 +122,7 @@ export function composeCard(
   ctx.font = `400 30px ${FONT}`
   const hostW = ctx.measureText(host).width
   const x = (W - nameW - hostW) / 2
-  const y = L.footer
+  const y = H - 54
   ctx.textAlign = 'left'
   ctx.fillStyle = INK
   ctx.font = `700 34px ${FONT}`

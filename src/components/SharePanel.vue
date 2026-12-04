@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { siFacebook, siInstagram, siLine, siThreads, siX } from 'simple-icons'
+import { siFacebook, siLine, siThreads, siX } from 'simple-icons'
 import AppIcon from '@/components/AppIcon.vue'
 import { useTheme } from '@/composables/theme'
 import {
@@ -24,8 +24,6 @@ const text = computed(() => shareMessage(props.result))
 
 const imageFile = ref<File | null>(null)
 const previewUrl = ref('')
-/** The same card in 9:16, for Instagram stories. */
-const storyFile = ref<File | null>(null)
 const notice = ref('')
 const canShare = typeof navigator.share === 'function'
 const canShareFiles = ref(false)
@@ -45,8 +43,6 @@ onMounted(async () => {
   imageFile.value = new File([blob], 'blobble.png', { type: 'image/png' })
   previewUrl.value = URL.createObjectURL(blob)
   canShareFiles.value = !!navigator.canShare?.({ files: [imageFile.value] })
-  const story = await composeCard(bowl, link.value, props.result, theme.value, 'story')
-  storyFile.value = new File([story], 'blobble-story.png', { type: 'image/png' })
 })
 
 onBeforeUnmount(() => {
@@ -84,30 +80,12 @@ function openTarget(id: string) {
   if (target) window.open(target.url(text.value, link.value), '_blank', 'noopener,noreferrer')
 }
 
-function saveFile(file: File) {
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function download() {
-  if (imageFile.value) saveFile(imageFile.value)
-}
-
-// Instagram has no way for a web page to post to a story directly: hand the
-// 9:16 card to the system share sheet, where Instagram offers Stories, or save it.
-async function shareInstagram() {
-  const file = storyFile.value
-  if (!file) return
-  if (canShareFiles.value) {
-    flash('選擇 Instagram，再選「限時動態」')
-    if (await systemShare({ files: [file] })) return
-  }
-  saveFile(file)
-  flash('限時動態圖片已下載，打開 Instagram 發佈')
+  if (!previewUrl.value) return
+  const a = document.createElement('a')
+  a.href = previewUrl.value
+  a.download = 'blobble.png'
+  a.click()
 }
 
 const copied = ref(false)
@@ -145,23 +123,7 @@ const LINKS = [
       </figure>
 
       <ul class="apps">
-        <li v-for="app in LINKS.slice(0, 1)" :key="app.id">
-          <button @click="openTarget(app.id)">
-            <span class="badge brand" :style="{ background: app.bg }">
-              <svg viewBox="0 0 24 24"><path :d="app.path" /></svg>
-            </span>
-            {{ app.label }}
-          </button>
-        </li>
-        <li>
-          <button :disabled="!storyFile" @click="shareInstagram">
-            <span class="badge brand instagram">
-              <svg viewBox="0 0 24 24"><path :d="siInstagram.path" /></svg>
-            </span>
-            Instagram
-          </button>
-        </li>
-        <li v-for="app in LINKS.slice(1)" :key="app.id">
+        <li v-for="app in LINKS" :key="app.id">
           <button @click="openTarget(app.id)">
             <span class="badge brand" :style="{ background: app.bg }">
               <svg viewBox="0 0 24 24"><path :d="app.path" /></svg>
@@ -303,10 +265,6 @@ h2 {
   width: 24px;
   height: 24px;
   fill: currentColor;
-}
-
-.badge.instagram {
-  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
 }
 
 .apps button:hover:not(:disabled) .badge {
