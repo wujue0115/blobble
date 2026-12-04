@@ -4,6 +4,8 @@ import AppIcon from '@/components/AppIcon.vue'
 import { useTheme } from '@/composables/theme'
 import SharePanel from '@/components/SharePanel.vue'
 import SoupBowl from '@/components/SoupBowl.vue'
+import TimeHistogram from '@/components/TimeHistogram.vue'
+import { MIN_SAMPLE, beatenShare, formatShare } from '@/game/standing'
 import { formatTime, useGameStore } from '@/stores/game'
 
 const game = useGameStore()
@@ -37,13 +39,54 @@ const challengeVerdict = computed(() => {
   return `朋友只花了 ${formatTime(c)}`
 })
 
+/** Share of every finish so far that this run, and the best run, beat. */
+const beaten = computed(() =>
+  game.histogram && game.finalTime !== null ? beatenShare(game.histogram, game.finalTime) : null,
+)
+const bestBeaten = computed(() =>
+  game.histogram && game.bestTime !== null ? beatenShare(game.histogram, game.bestTime) : null,
+)
+
+/** Finishes counted so far, while still too few to rank against. */
+const tooFew = computed(() => {
+  if (!game.histogram || beaten.value !== null) return null
+  return game.histogram.reduce((s, [, c]) => s + c, 0)
+})
+
+const resultNote = computed(() => {
+  const best = game.bestTime
+  let bestText = ''
+  if (best !== null) {
+    bestText = `最佳 ${formatTime(best)}`
+    if (bestBeaten.value !== null && best !== game.finalTime) {
+      bestText += `（贏過 ${formatShare(bestBeaten.value)}）`
+    }
+  }
+  return [challengeVerdict.value, bestText].filter(Boolean).join(' · ')
+})
+
 /** null = closed; 'invite' shares the bowl, 'result' shares the finished score. */
 const sharing = ref<null | 'invite' | 'result'>(null)
 const shareResult = computed(() =>
   sharing.value === 'result' && game.finalTime !== null
-    ? { seconds: game.finalTime, time: formatTime(game.finalTime) }
+    ? { seconds: game.finalTime, time: formatTime(game.finalTime), beaten: beaten.value }
     : undefined,
 )
+
+/**
+ * Testing aid, shown only when the page is served from this machine (both
+ * `pnpm dev` and `pnpm dev:worker`): finishes the bowl at once with a random
+ * time, going through the real finish, so the API and result card can be
+ * checked without playing.
+ */
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname)
+
+function skipToFinish() {
+  if (game.isFinished) game.newBowl()
+  const seconds = 12 + Math.floor(Math.random() * 80)
+  game.startedAt = performance.now() - seconds * 1000 - 400
+  game.finish()
+}
 
 function onKey(e: KeyboardEvent) {
   if (sharing.value) return
@@ -78,11 +121,25 @@ onBeforeUnmount(() => {
       <h1 class="wordmark">Blobble</h1>
 
       <dl class="stats">
-        <div><dt>油花</dt><dd>{{ game.blobCount }}</dd></div>
-        <div><dt>時間</dt><dd>{{ elapsedText }}</dd></div>
+        <div>
+          <dt>油花</dt>
+          <dd>{{ game.blobCount }}</dd>
+        </div>
+        <div>
+          <dt>時間</dt>
+          <dd>{{ elapsedText }}</dd>
+        </div>
       </dl>
 
       <nav class="actions">
+        <button
+          v-if="isLocal"
+          class="skip"
+          title="測試用：直接以隨機時間完成"
+          @click="skipToFinish"
+        >
+          跳過
+        </button>
         <button
           class="icon"
           :aria-label="theme === 'dark' ? '切換淺色' : '切換深色'"
@@ -102,7 +159,9 @@ onBeforeUnmount(() => {
 
     <Transition name="fade">
       <p v-if="!game.isStarted && !sharing" class="hint">
-        <template v-if="game.challenge">朋友花了 {{ formatTime(game.challenge) }}，換你試試</template>
+        <template v-if="game.challenge"
+          >朋友花了 {{ formatTime(game.challenge) }}，換你試試</template
+        >
         <template v-else>用筷子把油花連起來</template>
       </p>
     </Transition>
@@ -113,11 +172,14 @@ onBeforeUnmount(() => {
         <p class="score">
           <span class="num">{{ elapsedText }}</span>
         </p>
-        <p v-if="challengeVerdict || game.bestTime !== null" class="note">
-          {{ [challengeVerdict, game.bestTime !== null ? `最佳 ${formatTime(game.bestTime)}` : '']
-            .filter(Boolean)
-            .join(' · ') }}
+        <template v-if="beaten !== null && game.histogram && game.finalTime !== null">
+          <p class="standing">贏過 {{ formatShare(beaten) }} 的對局</p>
+          <TimeHistogram :histogram="game.histogram" :mark="game.finalTime" />
+        </template>
+        <p v-else-if="tooFew !== null" class="standing">
+          目前共 {{ tooFew }} 局，滿 {{ MIN_SAMPLE }} 局後顯示排名
         </p>
+        <p v-if="resultNote" class="note">{{ resultNote }}</p>
         <div class="result-actions">
           <button class="text-btn" @click="sharing = 'result'">分享</button>
           <button class="solid-btn" @click="game.newBowl()">再來一碗</button>
@@ -217,6 +279,22 @@ onBeforeUnmount(() => {
     background 0.2s;
 }
 
+.skip {
+  height: 28px;
+  margin: auto 4px auto 0;
+  padding: 0 10px;
+  border: 1px dashed var(--ink-3);
+  border-radius: 999px;
+  background: none;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.skip:hover {
+  color: var(--ink);
+}
+
 .icon:hover {
   color: var(--ink);
   background: var(--line);
@@ -267,8 +345,15 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
+.standing {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
 .note {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--ink-3);
 }

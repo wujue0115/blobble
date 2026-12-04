@@ -34,3 +34,10 @@ describe('share targets', () => {
     }
   })
 })
+
+describe('share message', () => {
+  it('mentions the share of finishes beaten when known', () => {
+    expect(shareMessage({ seconds: 31, time: '0:31', beaten: 0.874 })).toContain('贏過 87% 的對局')
+    expect(shareMessage({ seconds: 31, time: '0:31', beaten: null })).not.toContain('贏過')
+  })
+})

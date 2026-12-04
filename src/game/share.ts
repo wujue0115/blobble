@@ -1,8 +1,12 @@
+import { formatShare } from './standing'
+
 export interface ShareResult {
   /** Whole seconds. */
   seconds: number
   /** The same time as m:ss. */
   time: string
+  /** Share of all finishes (0–1) this time beat, when known. */
+  beaten?: number | null
 }
 
 /** Link that opens this exact bowl; with a result it also carries the score to beat. */
@@ -14,9 +18,9 @@ export function bowlLink(seed: number, result?: ShareResult) {
 }
 
 export function shareMessage(result?: ShareResult) {
-  return result
-    ? `我 ${result.time} 就把整碗油花合成一大顆 🍜 同一碗給你，敢來挑戰嗎？`
-    : '這碗湯的油花，你能多快全部連成一顆？🍜 來挑戰看看'
+  if (!result) return '這碗湯的油花，你能多快全部連成一顆？🍜 來挑戰看看'
+  const beat = result.beaten != null ? `，贏過 ${formatShare(result.beaten)} 的對局` : ''
+  return `我 ${result.time} 就把整碗油花合成一大顆${beat} 🍜 同一碗給你，敢來挑戰嗎？`
 }
 
 export interface ShareTarget {
@@ -32,8 +36,7 @@ export const SHARE_TARGETS: ShareTarget[] = [
   {
     id: 'line',
     label: 'LINE',
-    url: (t, l) =>
-      `https://social-plugins.line.me/lineit/share?url=${enc(l)}&text=${enc(t)}`,
+    url: (t, l) => `https://social-plugins.line.me/lineit/share?url=${enc(l)}&text=${enc(t)}`,
   },
   {
     id: 'threads',
@@ -86,9 +89,11 @@ export function composeCard(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   if (result) {
-    ctx.fillStyle = INK_SOFT
-    ctx.font = `500 38px ${FONT}`
-    ctx.fillText('我的成績', W / 2, 150)
+    if (result.beaten != null) {
+      ctx.fillStyle = INK_SOFT
+      ctx.font = `500 38px ${FONT}`
+      ctx.fillText(`贏過 ${formatShare(result.beaten)} 的對局`, W / 2, 150)
+    }
     ctx.fillStyle = INK
     ctx.font = `700 190px ${FONT}`
     ctx.fillText(result.time, W / 2, 330)

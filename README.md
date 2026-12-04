@@ -36,4 +36,22 @@ Every kid has done it: nudge the little drops of oil floating on a bowl of soup 
 - **Drops that stick without merging**: the film of soup trapped between two drops is simulated. Proteins in the broth slow down how fast it drains (the Marangoni effect), so two drops can sit side by side until the film is poked, squeezed, or eventually breaks on its own.
 - **Rendered with WebGL**: the oil is splatted into a density field, then a shader draws the clear oil, the bright rims, ripples and the chopsticks.
 - **Share the same bowl**: every bowl comes from a seed. A shared link carries the seed and your time, so friends open the exact same bowl. Share cards follow the light or dark theme; post the link to LINE, Threads, Facebook or X, or save the card as an image.
+- **Where you stand**: after each bowl you see what share of all finishes your time beat, with the spread of times. The server keeps nothing but a count of finishes per second (Cloudflare Workers + D1); no accounts, no names.
 - **No audio files**: the "plop" of a merge and the finishing chime are synthesized live with Web Audio.
+
+## Development
+
+```sh
+pnpm dev          # the game only; the percentage is hidden without the API
+pnpm dev:worker   # build, then serve the game and the API with a local D1 database
+pnpm test:unit
+```
+
+### First deploy
+
+```sh
+pnpm exec wrangler login
+pnpm exec wrangler d1 create blobble-db   # put the printed database_id into wrangler.jsonc
+pnpm deploy                               # applies migrations/, then deploys
+```
+

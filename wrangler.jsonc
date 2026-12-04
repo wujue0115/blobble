@@ -1,10 +1,30 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "blobble",
+  "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-03",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Serve index.html for unknown paths so Vue Router history mode works
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+    // Only the API runs the Worker; the static files are served without it
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "blobble-db",
+      "database_id": "ff98338d-d130-44f7-b2cb-917bc9baaf06",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    {
+      // Count at most 10 finishes a minute from one address
+      "name": "FINISH_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
 }

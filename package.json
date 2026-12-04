@@ -15,7 +15,10 @@
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
     "format": "oxfmt src/",
-    "deploy": "pnpm build && wrangler deploy"
+    "deploy": "pnpm build && wrangler d1 migrations apply blobble-db --remote && wrangler deploy",
+    "dev:worker": "wrangler d1 migrations apply blobble-db --local && pnpm build-only && wrangler dev",
+    "cf-typegen": "wrangler types",
+    "db:seed": "wrangler d1 execute blobble-db --local --file scripts/seed-local.sql"
   },
   "dependencies": {
     "pinia": "^4.0.3",

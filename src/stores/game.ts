@@ -1,5 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { reportFinish } from '@/game/report'
+import type { Histogram } from '@/game/standing'
 
 const BEST_KEY = 'blobble:best-time'
 // Scores used to be stroke counts, and sound could be muted; drop the old settings.
@@ -42,6 +44,8 @@ export const useGameStore = defineStore('game', () => {
   const finishedAt = ref<number | null>(null)
   /** Fastest finish, in whole seconds. */
   const bestTime = ref<number | null>(Number(localStorage.getItem(BEST_KEY)) || null)
+  /** Every player's finishes, as the server counted them after this one; null until it answers. */
+  const histogram = ref<Histogram | null>(null)
 
   const isStarted = computed(() => startedAt.value !== null)
   const isFinished = computed(() => finishedAt.value !== null)
@@ -87,6 +91,11 @@ export const useGameStore = defineStore('game', () => {
       bestTime.value = time
       localStorage.setItem(BEST_KEY, String(Math.max(1, time)))
     }
+    if (time !== null) {
+      void reportFinish(time).then((h) => {
+        if (h) histogram.value = h
+      })
+    }
   }
 
   return {
@@ -96,6 +105,7 @@ export const useGameStore = defineStore('game', () => {
     startedAt,
     finishedAt,
     bestTime,
+    histogram,
     isStarted,
     isFinished,
     finalTime,
