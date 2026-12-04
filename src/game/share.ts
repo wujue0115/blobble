@@ -15,8 +15,8 @@ export function bowlLink(seed: number, result?: ShareResult) {
 
 export function shareMessage(result?: ShareResult) {
   return result
-    ? `我花了 ${result.time} 就把湯上的油花合成一大顆 🍜 你能更快嗎？`
-    : '用筷子把湯上的油花連起來 🍜 來玩玩看這碗！'
+    ? `我 ${result.time} 就把整碗油花合成一大顆 🍜 同一碗給你，敢來挑戰嗎？`
+    : '這碗湯的油花，你能多快全部連成一顆？🍜 來挑戰看看'
 }
 
 export interface ShareTarget {
@@ -58,8 +58,8 @@ const INK = '#1f1c19'
 const INK_SOFT = 'rgb(31 28 25 / 0.45)'
 
 /**
- * Draws a plain 1080×1350 (4:5, fits an Instagram post or story) card:
- * the bowl, the score and where to play.
+ * Draws a 1080×1350 (4:5, fits an Instagram post or story) card: the
+ * challenge on top, the bowl below it and where to play at the bottom.
  */
 export function composeCard(bowl: HTMLCanvasElement, link: string, result?: ShareResult) {
   const W = 1080
@@ -72,9 +72,30 @@ export function composeCard(bowl: HTMLCanvasElement, link: string, result?: Shar
   ctx.fillStyle = BG
   ctx.fillRect(0, 0, W, H)
 
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  if (result) {
+    ctx.fillStyle = INK_SOFT
+    ctx.font = `500 38px ${FONT}`
+    ctx.fillText('我的成績', W / 2, 150)
+    ctx.fillStyle = INK
+    ctx.font = `700 190px ${FONT}`
+    ctx.fillText(result.time, W / 2, 330)
+    ctx.font = `500 46px ${FONT}`
+    ctx.fillText('同一碗，你能更快嗎？', W / 2, 410)
+  } else {
+    ctx.fillStyle = INK
+    ctx.font = `700 84px ${FONT}`
+    ctx.fillText('你能多快把油花', W / 2, 200)
+    ctx.fillText('連成一顆？', W / 2, 300)
+    ctx.fillStyle = INK_SOFT
+    ctx.font = `400 38px ${FONT}`
+    ctx.fillText('用筷子把湯上的油花合成一大顆', W / 2, 380)
+  }
+
   // The bowl with its soft shadow, cropped to a circle so no square edge shows.
-  const size = 940
-  const top = 90
+  const size = 760
+  const top = 470
   ctx.save()
   ctx.beginPath()
   ctx.arc(W / 2, top + size / 2, size * 0.5, 0, Math.PI * 2)
@@ -82,27 +103,22 @@ export function composeCard(bowl: HTMLCanvasElement, link: string, result?: Shar
   ctx.drawImage(bowl, (W - size) / 2, top, size, size)
   ctx.restore()
 
+  // Footer: the name, then where to play.
+  const name = 'Blobble'
+  const host = `  ·  ${new URL(link).host}`
+  ctx.font = `700 34px ${FONT}`
+  const nameW = ctx.measureText(name).width
+  ctx.font = `400 30px ${FONT}`
+  const hostW = ctx.measureText(host).width
+  const x = (W - nameW - hostW) / 2
+  const y = H - 54
   ctx.textAlign = 'left'
-  ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = INK
-  ctx.font = `600 40px ${FONT}`
-  ctx.fillText('Blobble', 80, 104)
-
-  ctx.textAlign = 'center'
-  if (result) {
-    ctx.font = `600 84px ${FONT}`
-    ctx.fillText(result.time, W / 2, 1130)
-    ctx.fillStyle = INK_SOFT
-    ctx.font = `400 36px ${FONT}`
-    ctx.fillText('你能更快嗎？', W / 2, 1196)
-  } else {
-    ctx.font = `600 64px ${FONT}`
-    ctx.fillText('用筷子把油花連起來', W / 2, 1150)
-  }
-
+  ctx.font = `700 34px ${FONT}`
+  ctx.fillText(name, x, y)
   ctx.fillStyle = INK_SOFT
-  ctx.font = `400 28px ${FONT}`
-  ctx.fillText(new URL(link).host, W / 2, H - 60)
+  ctx.font = `400 30px ${FONT}`
+  ctx.fillText(host, x + nameW, y)
 
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
