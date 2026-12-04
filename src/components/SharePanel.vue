@@ -208,8 +208,8 @@ h2 {
 }
 
 .preview {
-  aspect-ratio: 4 / 5;
-  width: 44%;
+  aspect-ratio: 9 / 16;
+  width: 40%;
   margin: 14px auto 10px;
   overflow: hidden;
   border-radius: 8px;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { binHistogram, type Histogram } from '@/game/standing'
-import { formatTime } from '@/stores/game'
+import { formatSeconds } from '@/stores/game'
 
 const props = defineProps<{
   histogram: Histogram
@@ -14,8 +14,8 @@ const peak = computed(() => Math.max(1, ...chart.value.bins.map((b) => b.count))
 const last = computed(() => chart.value.bins.at(-1)!)
 
 function binLabel(from: number, to: number, isLast: boolean) {
-  if (isLast) return `${formatTime(from)} 以上`
-  return to - from === 1 ? formatTime(from) : `${formatTime(from)}–${formatTime(to - 1)}`
+  if (isLast) return `${formatSeconds(from)} 以上`
+  return to - from === 1 ? formatSeconds(from) : `${formatSeconds(from)}–${formatSeconds(to - 1)}`
 }
 </script>
 
@@ -36,8 +36,8 @@ function binLabel(from: number, to: number, isLast: boolean) {
       </div>
     </div>
     <figcaption class="axis">
-      <span>{{ formatTime(chart.bins[0]!.from) }}</span>
-      <span>{{ formatTime(last.from) }}+</span>
+      <span>{{ formatSeconds(chart.bins[0]!.from) }}</span>
+      <span>{{ formatSeconds(last.from) }}+</span>
     </figcaption>
   </figure>
 </template>

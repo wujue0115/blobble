@@ -1,9 +1,9 @@
 import { formatShare } from './standing'
 
 export interface ShareResult {
-  /** Whole seconds. */
-  seconds: number
-  /** The same time as m:ss. */
+  /** Whole milliseconds. */
+  ms: number
+  /** The same time as m:ss.mmm. */
   time: string
   /** Share of all finishes (0–1) this time beat, when known. */
   beaten?: number | null
@@ -13,7 +13,7 @@ export interface ShareResult {
 export function bowlLink(seed: number, result?: ShareResult) {
   const url = new URL(import.meta.env.BASE_URL, location.origin)
   url.searchParams.set('bowl', seed.toString(36))
-  if (result) url.searchParams.set('t', String(result.seconds))
+  if (result) url.searchParams.set('t', String(result.ms / 1000))
   return url.toString()
 }
 
@@ -65,9 +65,11 @@ const PALETTE = {
 export type CardTheme = keyof typeof PALETTE
 
 /**
- * Draws a 1080×1350 (4:5, fits an Instagram post or story) card: the
- * challenge on top, the bowl below it and where to play at the bottom, in the
- * light or dark theme (the bowl should be captured in the same theme).
+ * Draws a 1080×1920 card (9:16, an Instagram story; also fits a phone
+ * screen): the challenge on top, the bowl below it and where to play at the
+ * bottom, all kept clear of the bars Instagram draws over a story's top and
+ * bottom, in the light or dark theme (the bowl should be captured in the
+ * same theme).
  */
 export function composeCard(
   bowl: HTMLCanvasElement,
@@ -77,7 +79,7 @@ export function composeCard(
 ) {
   const { bg: BG, ink: INK, soft: INK_SOFT } = PALETTE[theme]
   const W = 1080
-  const H = 1350
+  const H = 1920
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -91,27 +93,42 @@ export function composeCard(
   if (result) {
     if (result.beaten != null) {
       ctx.fillStyle = INK_SOFT
-      ctx.font = `500 38px ${FONT}`
-      ctx.fillText(`贏過 ${formatShare(result.beaten)} 的對局`, W / 2, 150)
+      ctx.font = `500 44px ${FONT}`
+      ctx.fillText(`贏過 ${formatShare(result.beaten)} 的對局`, W / 2, 380)
     }
+    // m:ss large, the milliseconds after it smaller, centred together.
+    const dot = result.time.indexOf('.')
+    const whole = dot < 0 ? result.time : result.time.slice(0, dot)
+    const frac = dot < 0 ? '' : result.time.slice(dot)
+    const bigFont = `700 200px ${FONT}`
+    const smallFont = `600 96px ${FONT}`
+    ctx.font = bigFont
+    const wholeW = ctx.measureText(whole).width
+    ctx.font = smallFont
+    const fracW = ctx.measureText(frac).width
+    const x = (W - wholeW - fracW) / 2
+    ctx.textAlign = 'left'
     ctx.fillStyle = INK
-    ctx.font = `700 190px ${FONT}`
-    ctx.fillText(result.time, W / 2, 330)
-    ctx.font = `500 46px ${FONT}`
-    ctx.fillText('同一碗，你能更快嗎？', W / 2, 410)
+    ctx.font = bigFont
+    ctx.fillText(whole, x, 600)
+    ctx.font = smallFont
+    ctx.fillText(frac, x + wholeW, 600)
+    ctx.textAlign = 'center'
+    ctx.font = `500 52px ${FONT}`
+    ctx.fillText('同一碗，你能更快嗎？', W / 2, 710)
   } else {
     ctx.fillStyle = INK
-    ctx.font = `700 84px ${FONT}`
-    ctx.fillText('你能多快把油花', W / 2, 200)
-    ctx.fillText('連成一顆？', W / 2, 300)
+    ctx.font = `700 92px ${FONT}`
+    ctx.fillText('你能多快把油花', W / 2, 460)
+    ctx.fillText('連成一顆？', W / 2, 580)
     ctx.fillStyle = INK_SOFT
-    ctx.font = `400 38px ${FONT}`
-    ctx.fillText('用筷子把湯上的油花合成一大顆', W / 2, 380)
+    ctx.font = `400 42px ${FONT}`
+    ctx.fillText('用筷子把湯上的油花合成一大顆', W / 2, 680)
   }
 
   // The bowl with its soft shadow, cropped to a circle so no square edge shows.
-  const size = 760
-  const top = 470
+  const size = 860
+  const top = 800
   ctx.save()
   ctx.beginPath()
   ctx.arc(W / 2, top + size / 2, size * 0.5, 0, Math.PI * 2)
@@ -122,18 +139,18 @@ export function composeCard(
   // Footer: the name, then where to play.
   const name = 'Blobble'
   const host = `  ·  ${new URL(link).host}`
-  ctx.font = `700 34px ${FONT}`
+  ctx.font = `700 40px ${FONT}`
   const nameW = ctx.measureText(name).width
-  ctx.font = `400 30px ${FONT}`
+  ctx.font = `400 34px ${FONT}`
   const hostW = ctx.measureText(host).width
   const x = (W - nameW - hostW) / 2
-  const y = H - 54
+  const y = 1730
   ctx.textAlign = 'left'
   ctx.fillStyle = INK
-  ctx.font = `700 34px ${FONT}`
+  ctx.font = `700 40px ${FONT}`
   ctx.fillText(name, x, y)
   ctx.fillStyle = INK_SOFT
-  ctx.font = `400 30px ${FONT}`
+  ctx.font = `400 34px ${FONT}`
   ctx.fillText(host, x + nameW, y)
 
   return new Promise<Blob>((resolve, reject) =>

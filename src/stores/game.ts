@@ -3,10 +3,14 @@ import { defineStore } from 'pinia'
 import { reportFinish } from '@/game/report'
 import type { Histogram } from '@/game/standing'
 
-const BEST_KEY = 'blobble:best-time'
+const BEST_KEY = 'blobble:best-ms'
 // Scores used to be stroke counts, and sound could be muted; drop the old settings.
 localStorage.removeItem('blobble:best-strokes')
 localStorage.removeItem('blobble:muted')
+// Best times used to be whole seconds; carry the old one over.
+const oldBest = Number(localStorage.getItem('blobble:best-time'))
+if (oldBest && !localStorage.getItem(BEST_KEY)) localStorage.setItem(BEST_KEY, String(oldBest * 1000))
+localStorage.removeItem('blobble:best-time')
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
 
@@ -18,41 +22,50 @@ export function parseSeed(text: string | null): number | null {
 }
 
 /** Whole seconds as m:ss. */
-export function formatTime(seconds: number) {
+export function formatSeconds(seconds: number) {
   const s = Math.floor(seconds)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Milliseconds as m:ss.mmm. */
+export function formatTime(ms: number) {
+  const t = Math.floor(ms)
+  return `${formatSeconds(t / 1000)}.${String(t % 1000).padStart(3, '0')}`
+}
+
+/** Milliseconds from the `t` link parameter: seconds, with up to three decimals. */
+export function parseLinkTime(text: string | null): number | null {
+  if (!text || !/^\d{1,6}(\.\d{1,3})?$/.test(text)) return null
+  const ms = Math.round(Number(text) * 1000)
+  return ms > 0 ? ms : null
 }
 
 function readLink() {
   const params = new URLSearchParams(location.search)
   const seed = parseSeed(params.get('bowl'))
-  const seconds = Number(params.get('t'))
-  return {
-    seed,
-    challenge: seed !== null && Number.isInteger(seconds) && seconds > 0 ? seconds : null,
-  }
+  return { seed, challenge: seed !== null ? parseLinkTime(params.get('t')) : null }
 }
 
 export const useGameStore = defineStore('game', () => {
   const link = readLink()
   /** Changing the seed pours a fresh bowl. */
   const seed = ref(link.seed ?? randomSeed())
-  /** Seconds a friend needed for this bowl, when opened from their link. */
+  /** Milliseconds a friend needed for this bowl, when opened from their link. */
   const challenge = ref(link.challenge)
   const blobCount = ref(0)
   const startedAt = ref<number | null>(null)
   const finishedAt = ref<number | null>(null)
-  /** Fastest finish, in whole seconds. */
+  /** Fastest finish, in milliseconds. */
   const bestTime = ref<number | null>(Number(localStorage.getItem(BEST_KEY)) || null)
   /** Every player's finishes, as the server counted them after this one; null until it answers. */
   const histogram = ref<Histogram | null>(null)
 
   const isStarted = computed(() => startedAt.value !== null)
   const isFinished = computed(() => finishedAt.value !== null)
-  /** Whole seconds from the first touch to the finish. */
+  /** Whole milliseconds from the first touch to the finish. */
   const finalTime = computed(() =>
     startedAt.value !== null && finishedAt.value !== null
-      ? Math.floor((finishedAt.value - startedAt.value) / 1000)
+      ? Math.floor(finishedAt.value - startedAt.value)
       : null,
   )
 
@@ -86,13 +99,13 @@ export const useGameStore = defineStore('game', () => {
     if (isFinished.value) return
     finishedAt.value = performance.now()
     const time = finalTime.value
-    // A sub-second finish rounds to 0; keep it, but store at least 1 so it reads back.
+    // Store at least 1 so a 0 ms finish still reads back.
     if (time !== null && (bestTime.value === null || time < bestTime.value)) {
       bestTime.value = time
       localStorage.setItem(BEST_KEY, String(Math.max(1, time)))
     }
     if (time !== null) {
-      void reportFinish(time).then((h) => {
+      void reportFinish(Math.floor(time / 1000)).then((h) => {
         if (h) histogram.value = h
       })
     }

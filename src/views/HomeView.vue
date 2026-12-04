@@ -11,11 +11,11 @@ import { formatTime, useGameStore } from '@/stores/game'
 const game = useGameStore()
 const { theme, toggleTheme } = useTheme()
 const now = ref(performance.now())
-let timer = 0
+let frame = 0
 
 const elapsed = computed(() => {
   if (game.startedAt === null) return 0
-  return ((game.finishedAt ?? now.value) - game.startedAt) / 1000
+  return (game.finishedAt ?? now.value) - game.startedAt
 })
 
 const elapsedText = computed(() => formatTime(elapsed.value))
@@ -39,12 +39,17 @@ const challengeVerdict = computed(() => {
   return `朋友只花了 ${formatTime(c)}`
 })
 
+/** The server counts finishes per whole second. */
+const finalSec = computed(() => (game.finalTime === null ? null : Math.floor(game.finalTime / 1000)))
+
 /** Share of every finish so far that this run, and the best run, beat. */
 const beaten = computed(() =>
-  game.histogram && game.finalTime !== null ? beatenShare(game.histogram, game.finalTime) : null,
+  game.histogram && finalSec.value !== null ? beatenShare(game.histogram, finalSec.value) : null,
 )
 const bestBeaten = computed(() =>
-  game.histogram && game.bestTime !== null ? beatenShare(game.histogram, game.bestTime) : null,
+  game.histogram && game.bestTime !== null
+    ? beatenShare(game.histogram, Math.floor(game.bestTime / 1000))
+    : null,
 )
 
 /** Finishes counted so far, while still too few to rank against. */
@@ -69,7 +74,7 @@ const resultNote = computed(() => {
 const sharing = ref<null | 'invite' | 'result'>(null)
 const shareResult = computed(() =>
   sharing.value === 'result' && game.finalTime !== null
-    ? { seconds: game.finalTime, time: formatTime(game.finalTime), beaten: beaten.value }
+    ? { ms: game.finalTime, time: formatTime(game.finalTime), beaten: beaten.value }
     : undefined,
 )
 
@@ -83,8 +88,7 @@ const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname)
 
 function skipToFinish() {
   if (game.isFinished) game.newBowl()
-  const seconds = 12 + Math.floor(Math.random() * 80)
-  game.startedAt = performance.now() - seconds * 1000 - 400
+  game.startedAt = performance.now() - 12_000 - Math.random() * 80_000
   game.finish()
 }
 
@@ -95,7 +99,11 @@ function onKey(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  timer = window.setInterval(() => (now.value = performance.now()), 250)
+  const tick = () => {
+    now.value = performance.now()
+    frame = requestAnimationFrame(tick)
+  }
+  tick()
   window.addEventListener('keydown', onKey)
   const el = hud.value
   if (el) {
@@ -107,7 +115,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  cancelAnimationFrame(frame)
   window.removeEventListener('keydown', onKey)
   hudObserver?.disconnect()
 })
@@ -172,9 +180,9 @@ onBeforeUnmount(() => {
         <p class="score">
           <span class="num">{{ elapsedText }}</span>
         </p>
-        <template v-if="beaten !== null && game.histogram && game.finalTime !== null">
+        <template v-if="beaten !== null && game.histogram && finalSec !== null">
           <p class="standing">贏過 {{ formatShare(beaten) }} 的對局</p>
-          <TimeHistogram :histogram="game.histogram" :mark="game.finalTime" />
+          <TimeHistogram :histogram="game.histogram" :mark="finalSec" />
         </template>
         <p v-else-if="tooFew !== null" class="standing">
           目前共 {{ tooFew }} 局，滿 {{ MIN_SAMPLE }} 局後顯示排名
