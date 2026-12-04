@@ -24,6 +24,8 @@ const text = computed(() => shareMessage(props.result))
 
 const imageFile = ref<File | null>(null)
 const previewUrl = ref('')
+/** The same card in 9:16, for Instagram stories. */
+const storyFile = ref<File | null>(null)
 const notice = ref('')
 const canShare = typeof navigator.share === 'function'
 const canShareFiles = ref(false)
@@ -43,6 +45,8 @@ onMounted(async () => {
   imageFile.value = new File([blob], 'blobble.png', { type: 'image/png' })
   previewUrl.value = URL.createObjectURL(blob)
   canShareFiles.value = !!navigator.canShare?.({ files: [imageFile.value] })
+  const story = await composeCard(bowl, link.value, props.result, theme.value, 'story')
+  storyFile.value = new File([story], 'blobble-story.png', { type: 'image/png' })
 })
 
 onBeforeUnmount(() => {
@@ -80,28 +84,37 @@ function openTarget(id: string) {
   if (target) window.open(target.url(text.value, link.value), '_blank', 'noopener,noreferrer')
 }
 
-function download() {
-  if (!previewUrl.value) return
+function saveFile(file: File) {
+  const url = URL.createObjectURL(file)
   const a = document.createElement('a')
-  a.href = previewUrl.value
-  a.download = 'blobble.png'
+  a.href = url
+  a.download = file.name
   a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-// Instagram has no web share link: hand it the image via the system sheet, or save it.
+function download() {
+  if (imageFile.value) saveFile(imageFile.value)
+}
+
+// Instagram has no way for a web page to post to a story directly: hand the
+// 9:16 card to the system share sheet, where Instagram offers Stories, or save it.
 async function shareInstagram() {
-  if (canShareFiles.value && imageFile.value) {
-    if (await systemShare({ files: [imageFile.value] })) return
+  const file = storyFile.value
+  if (!file) return
+  if (canShareFiles.value) {
+    flash('選擇 Instagram，再選「限時動態」')
+    if (await systemShare({ files: [file] })) return
   }
-  download()
-  flash('圖片已下載，打開 Instagram 發佈貼文或限時動態')
+  saveFile(file)
+  flash('限時動態圖片已下載，打開 Instagram 發佈')
 }
 
 const copied = ref(false)
 
 async function copyLink() {
   try {
-    await navigator.clipboard.writeText(`${text.value}\n${link.value}`)
+    await navigator.clipboard.writeText(link.value)
     copied.value = true
     setTimeout(() => (copied.value = false), 1800)
   } catch {
@@ -141,7 +154,7 @@ const LINKS = [
           </button>
         </li>
         <li>
-          <button :disabled="!previewUrl" @click="shareInstagram">
+          <button :disabled="!storyFile" @click="shareInstagram">
             <span class="badge brand instagram">
               <svg viewBox="0 0 24 24"><path :d="siInstagram.path" /></svg>
             </span>
