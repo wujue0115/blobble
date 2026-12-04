@@ -8,6 +8,13 @@
  * merging, splitting and the wobble after a merge all emerge from that, rather
  * than being scripted.
  *
+ * Two droplets that touch don't merge straight away: a thin film of soup is
+ * trapped between them, and the proteins in the broth keep it from draining
+ * (the Marangoni effect). Particles of different droplets only push apart and
+ * cling weakly, so the pair sticks together along a flat seam until the film
+ * breaks: when a chopstick pokes it, when they are squeezed hard, or after a
+ * while (decided by Soup).
+ *
  * Units: bowl units (soup radius 1). Velocities inside the solver are in units
  * per step; the public Tip uses units per second.
  */
@@ -57,6 +64,14 @@ export const OIL = {
   connect: 0.72,
   /** Velocity cap per step (× h), keeps the solver stable on wild strokes. */
   maxSpeed: 0.5,
+  /** How strongly two touching droplets cling to each other across the film. */
+  filmCling: 0.05,
+  /** Squeezed closer than this (× spacing), the film breaks. */
+  filmBreak: 0.3,
+  /** A chopstick this close to a seam (beyond its radius) breaks the film. */
+  pokeRange: 0.03,
+  /** A droplet that has just torn off doesn't cling to its parent for this long (s). */
+  youngFor: 0.4,
 }
 
 export interface Tip {
@@ -103,6 +118,26 @@ export class OilSim {
   private py: Float64Array
   /** Droplet label per particle, refreshed by label(). */
   labels: Int32Array
+  /**
+   * Which droplet each particle belongs to. Particles of different bodies are
+   * kept apart by a film; fuse() joins two bodies once their film breaks.
+   */
+  body: Int32Array
+  /**
+   * Per particle, for drawing the seam between stuck droplets: 0 away from any
+   * seam, otherwise ±1 for the two sides of it. Refreshed by label().
+   */
+  film: Float32Array
+  /** Body pairs touching through a film at the last label(), as `a * count + b` with a < b. */
+  contacts = new Set<number>()
+  /** 1 for particles of a body that has just torn off: it doesn't cling to others yet. */
+  private young: Uint8Array
+  /** When each body (by id) last changed shape by splitting or merging, in seconds. */
+  private born: Float64Array
+  private time = 0
+  private labelled = false
+  /** Body pairs whose film broke during this step. */
+  private broken: number[] = []
   /** 1 while the particle is wetting the chopstick. */
   attached: Uint8Array
 
@@ -135,6 +170,10 @@ export class OilSim {
     this.px = new Float64Array(n)
     this.py = new Float64Array(n)
     this.labels = new Int32Array(n)
+    this.body = new Int32Array(n)
+    this.film = new Float32Array(n)
+    this.young = new Uint8Array(n)
+    this.born = new Float64Array(n).fill(-1e9)
     this.attached = new Uint8Array(n)
 
     this.gridN = Math.ceil(2.2 / OIL.h)
@@ -208,6 +247,7 @@ export class OilSim {
   step(tip: Tip | null, water: WaterGrid | null) {
     const { count: n, x, y, vx, vy, px, py } = this
     const { h } = OIL
+    this.time += STEP
 
     // 1. The water surface carries the oil.
     if (water) {
@@ -243,9 +283,14 @@ export class OilSim {
     for (let it = 0; it < OIL.relaxIterations; it++) this.relaxDensity()
 
     // 5. Chopstick and bowl wall.
-    if (tip?.down) this.applyChopstick(tip)
-    else this.attached.fill(0)
+    if (tip?.down) {
+      this.applyChopstick(tip)
+      this.pokeFilms(tip)
+    } else this.attached.fill(0)
     this.applyWall()
+
+    for (const key of this.broken) this.fuse(Math.floor(key / n), key % n)
+    this.broken.length = 0
 
     // 6. Velocity from the corrected positions.
     for (let i = 0; i < n; i++) {
@@ -280,13 +325,17 @@ export class OilSim {
   }
 
   private relaxDensity() {
-    const { count: n, x, y, nbStart, nbList, rho0 } = this
-    const { h, stiffness, nearStiffness } = OIL
+    const { count: n, x, y, nbStart, nbList, rho0, body, young } = this
+    const { h, stiffness, nearStiffness, filmCling } = OIL
+    const breakR = OIL.filmBreak * OIL.spacing
     for (let i = 0; i < n; i++) {
       const a0 = nbStart[i]!
       const a1 = nbStart[i + 1]!
+      const bi = body[i]!
       let rho = 0
       let rhoNear = 0
+      // Each droplet's surface tension sees only its own oil, so its surface stays
+      // taut against a neighbour; any oil nearby still resists being crowded.
       for (let k = a0; k < a1; k++) {
         const j = nbList[k]!
         const ddx = x[j]! - x[i]!
@@ -294,7 +343,7 @@ export class OilSim {
         const q = Math.sqrt(ddx * ddx + ddy * ddy) / h
         if (q >= 1) continue
         const a = 1 - q
-        rho += a * a
+        if (body[j] === bi) rho += a * a
         rhoNear += a * a * a
       }
       const pressure = stiffness * (rho - rho0)
@@ -309,7 +358,14 @@ export class OilSim {
         const r = Math.sqrt(dx * dx + dy * dy)
         if (r >= h || r < 1e-9) continue
         const a = 1 - r / h
-        const d = 0.5 * h * (pressure * a + nearPressure * a * a)
+        let d: number
+        if (body[j] === bi) {
+          d = 0.5 * h * (pressure * a + nearPressure * a * a)
+        } else {
+          if (r < breakR) this.breakFilm(bi, body[j]!)
+          const cling = young[i] || young[j] ? 0 : filmCling * a * (1 - a)
+          d = 0.5 * h * (nearPressure * a * a - cling)
+        }
         const ux = (dx / r) * d
         const uy = (dy / r) * d
         x[j]! += ux
@@ -358,6 +414,39 @@ export class OilSim {
     }
   }
 
+  private breakFilm(a: number, b: number) {
+    const n = this.count
+    this.broken.push(a < b ? a * n + b : b * n + a)
+  }
+
+  /** A chopstick touching a seam breaks the film there. */
+  private pokeFilms(tip: Tip) {
+    const { count: n, x, y, film, body, nbStart, nbList } = this
+    const reach = OIL.tipRadius + OIL.pokeRange
+    for (let i = 0; i < n; i++) {
+      if (film[i] === 0) continue
+      const dx = x[i]! - tip.x
+      const dy = y[i]! - tip.y
+      if (dx * dx + dy * dy > reach * reach) continue
+      for (let k = nbStart[i]!; k < nbStart[i + 1]!; k++) {
+        const j = nbList[k]!
+        if (body[j] !== body[i]) this.breakFilm(body[i]!, body[j]!)
+      }
+    }
+  }
+
+  /** True while body `id` has just torn off and doesn't cling to others yet. */
+  isYoung(id: number) {
+    return this.time - this.born[id]! < OIL.youngFor
+  }
+
+  /** Joins body b into body a: the film between them broke and the oil flows together. */
+  fuse(a: number, b: number) {
+    if (a === b) return
+    const { count: n, body } = this
+    for (let i = 0; i < n; i++) if (body[i] === b) body[i] = a
+  }
+
   private applyWall() {
     const { count: n, x, y } = this
     const limit = 1 - OIL.spacing * 0.5
@@ -385,11 +474,20 @@ export class OilSim {
       }
       return i
     }
+    const { body, film, young, born, contacts } = this
     const r = OIL.connect * OIL.h
     this.findNeighbours(r)
+    film.fill(0)
+    contacts.clear()
     for (let i = 0; i < n; i++) {
       for (let k = this.nbStart[i]!; k < this.nbStart[i + 1]!; k++) {
         const j = this.nbList[k]!
+        if (body[j] !== body[i]) {
+          // Touching through a film: separate droplets.
+          film[i] = body[i]! < body[j]! ? 1 : -1
+          if (j > i) contacts.add(Math.min(body[i]!, body[j]!) * n + Math.max(body[i]!, body[j]!))
+          continue
+        }
         if (j < i) continue
         const a = find(i)
         const b = find(j)
@@ -402,6 +500,24 @@ export class OilSim {
       this.labels[i] = root
       if (root === i) droplets++
     }
+    // Each connected piece becomes its own body, so a piece that tears off
+    // will meet its parent through a film. Contacts were keyed by the old ids.
+    const remap = new Map<number, number>()
+    for (let i = 0; i < n; i++) {
+      const root = this.labels[i]!
+      if (body[i] !== root && this.labelled) born[root] = this.time
+      if (!remap.has(body[i]!)) remap.set(body[i]!, root)
+      body[i] = root
+    }
+    const renamed = new Set<number>()
+    for (const key of contacts) {
+      const a = remap.get(Math.floor(key / n)) ?? 0
+      const b = remap.get(key % n) ?? 0
+      if (a !== b) renamed.add(Math.min(a, b) * n + Math.max(a, b))
+    }
+    this.contacts = renamed
+    this.labelled = true
+    for (let i = 0; i < n; i++) young[i] = this.time - born[body[i]!]! < OIL.youngFor ? 1 : 0
     return droplets
   }
 }

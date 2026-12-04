@@ -11,6 +11,8 @@ export const GRIP = 0.72
 
 export const splatVertex = /* glsl */ `#version 300 es
 in vec2 aPos;          // particle position in bowl units
+in float aFilm;        // 0 away from a seam, ±1 for the two sides of one
+out float vFilm;
 uniform vec2 uCenter;  // bowl centre, canvas device pixels
 uniform float uScale;  // device pixels per bowl unit
 uniform vec2 uCanvas;  // canvas size, device pixels
@@ -19,19 +21,23 @@ void main() {
   vec2 px = uCenter + aPos * uScale;
   gl_Position = vec4(px / uCanvas * 2.0 - 1.0, 0.0, 1.0);
   gl_PointSize = uPointSize;
+  vFilm = aFilm;
 }
 `
 
 export const splatFragment = /* glsl */ `#version 300 es
 precision highp float;
 uniform float uGain;
+in float vFilm;
 out vec4 outColor;
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 >= 1.0) discard;
   float w = 1.0 - r2;
-  outColor = vec4(w * w * w * uGain, 0.0, 0.0, 1.0);
+  w = w * w * w * uGain;
+  // r: oil density; g: which side of a seam; b: how much of it borders a seam.
+  outColor = vec4(w, w * vFilm, w * abs(vFilm), 1.0);
 }
 `
 
@@ -60,6 +66,7 @@ uniform vec2 uFieldTexel;    // 1 / field texture size
 uniform float uFieldUnits;   // bowl units per field texel
 uniform float uFieldGain;    // field value = texture * this
 uniform float uThreshold;    // field value at the oil edge
+uniform float uSeam;         // 1 if the field can hold the signed seam channels
 uniform vec4 uRipples[MAX_RIPPLES];   // x, y, start time, strength
 uniform vec4 uTip;                    // x, y, down (0..1), visible (0/1)
 uniform float uDark;                  // 0 light theme, 1 dark theme
@@ -103,6 +110,12 @@ float capsule(vec2 p, vec2 a, vec2 b, float r0, float r1, out float along) {
 
 float field(vec2 uv) {
   return texture(uField, uv).r * uFieldGain;
+}
+
+// Which side of a seam between two stuck droplets, from -1 to 1 (0 on the seam).
+float seamSide(vec2 uv) {
+  vec3 t = texture(uField, uv).rgb;
+  return t.g / max(t.b, 1e-4);
 }
 
 vec2 rippleOffset(vec2 p) {
@@ -249,6 +262,23 @@ void main() {
     float aaw = clamp(length(grad) / uScale * 1.2, 1e-3, 0.6);
     float oil = smoothstep(uThreshold - aaw, uThreshold + aaw, f);
 
+    // Two droplets stuck together keep a hairline of soup between them.
+    const float SEAM_HALF = 0.0035;
+    float seamOn = 0.0;
+    float seamD = 1.0;
+    if (uSeam > 0.5 && oil > 0.0) {
+      vec3 t = texture(uField, uv).rgb;
+      seamOn = smoothstep(0.15, 0.35, t.b / max(t.r, 1e-4));
+      if (seamOn > 0.0) {
+        vec2 sg = vec2(seamSide(uv + vec2(e.x, 0.0)) - seamSide(uv - vec2(e.x, 0.0)),
+                       seamSide(uv + vec2(0.0, e.y)) - seamSide(uv - vec2(0.0, e.y))) / (2.0 * uFieldUnits);
+        seamD = abs(t.g / max(t.b, 1e-4)) / max(length(sg), 1e-3);
+      }
+    }
+    float seamAa = 1.0 / uScale;
+    float seam = (1.0 - smoothstep(SEAM_HALF - seamAa, SEAM_HALF + seamAa, seamD)) * seamOn;
+    oil *= 1.0 - seam;
+
     // Oil on soup is a film a fraction of a millimetre thick: optically flat.
     // Distance to the oil edge in bowl units (positive inside).
     float gl = max(length(grad), 1e-3);
@@ -266,6 +296,7 @@ void main() {
       oc += vec3(1.0, 0.97, 0.9) * skyReflection(q, vec3(wave * 6.0, 1.0)) * 0.08;
       // The meniscus at the edge catches the light as a thin, even bright line.
       float rim = 1.0 - smoothstep(0.0, 0.007, dEdge);
+      rim = max(rim, (1.0 - smoothstep(0.0, 0.007, seamD - SEAM_HALF)) * seamOn);
       oc += vec3(1.0, 0.96, 0.85) * rim * 0.1;
       // Faint thin-film colour right at the rim.
       vec3 film = 0.5 + 0.5 * cos(6.2832 * (dEdge * 40.0 + vec3(0.0, 0.33, 0.67)) + uTime * 0.2);
@@ -276,6 +307,7 @@ void main() {
     // A hairline of darker water right outside each oil edge.
     float ring = (1.0 - smoothstep(0.0, 0.005, -dEdge)) * step(dEdge, 0.0) * step(uThreshold * 0.3, f);
     color *= 1.0 - ring * (1.0 - oil) * 0.12;
+    color *= 1.0 - seam * 0.12;
 
     color = mix(color, color * 0.85, smoothstep(RIM_INNER - 0.03, RIM_INNER, r));
   }

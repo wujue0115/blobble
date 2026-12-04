@@ -133,6 +133,7 @@ function draw(showTip: boolean) {
   renderer?.render(
     soup.oil.x,
     soup.oil.y,
+    soup.oil.film,
     soup.oil.count,
     { x: tip.x, y: tip.y, down: tipDownAnim, visible: showTip },
     clock,

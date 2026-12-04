@@ -61,6 +61,7 @@ const SCENE_UNIFORMS = [
   'uFieldUnits',
   'uFieldGain',
   'uThreshold',
+  'uSeam',
   'uRipples',
   'uTip',
   'uDark',
@@ -76,6 +77,10 @@ export class SoupRenderer {
   private sceneVao: WebGLVertexArrayObject
   private pointBuffer: WebGLBuffer
   private pointData = new Float32Array(0)
+  private filmBuffer: WebGLBuffer
+  private filmData = new Float32Array(0)
+  /** 8-bit fallback targets can't hold the signed seam channel. */
+  private seams: boolean
 
   private fieldTex: WebGLTexture
   private fieldFbo: WebGLFramebuffer
@@ -106,9 +111,10 @@ export class SoupRenderer {
       !!gl.getExtension('EXT_color_buffer_float') ||
       !!gl.getExtension('EXT_color_buffer_half_float')
     this.fieldFormat = floatTargets
-      ? { internal: gl.R16F, format: gl.RED, type: gl.HALF_FLOAT }
+      ? { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT }
       : { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }
     this.fieldGain = floatTargets ? 1 : 8
+    this.seams = floatTargets
     const pointRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array
     this.maxPointSize = pointRange[1] ?? 64
 
@@ -134,6 +140,11 @@ export class SoupRenderer {
     const splatLoc = gl.getAttribLocation(this.splat, 'aPos')
     gl.enableVertexAttribArray(splatLoc)
     gl.vertexAttribPointer(splatLoc, 2, gl.FLOAT, false, 0, 0)
+    this.filmBuffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.filmBuffer)
+    const filmLoc = gl.getAttribLocation(this.splat, 'aFilm')
+    gl.enableVertexAttribArray(filmLoc)
+    gl.vertexAttribPointer(filmLoc, 1, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
 
     this.fieldTex = gl.createTexture()
@@ -203,7 +214,14 @@ export class SoupRenderer {
     this.rippleData.fill(0)
   }
 
-  render(xs: ArrayLike<number>, ys: ArrayLike<number>, count: number, tip: TipView, time: number) {
+  render(
+    xs: ArrayLike<number>,
+    ys: ArrayLike<number>,
+    film: ArrayLike<number>,
+    count: number,
+    tip: TipView,
+    time: number,
+  ) {
     const gl = this.gl
     const canvasW = this.canvas.width
     const canvasH = this.canvas.height
@@ -220,6 +238,13 @@ export class SoupRenderer {
       this.pointData[i * 2 + 1] = ys[i]!
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pointData, 0, count * 2)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.filmBuffer)
+    if (this.filmData.length < count) {
+      this.filmData = new Float32Array(count)
+      gl.bufferData(gl.ARRAY_BUFFER, this.filmData.byteLength, gl.DYNAMIC_DRAW)
+    }
+    for (let i = 0; i < count; i++) this.filmData[i] = this.seams ? film[i]! : 0
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.filmData, 0, count)
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fieldFbo)
     gl.viewport(0, 0, this.fieldW, this.fieldH)
@@ -255,6 +280,7 @@ export class SoupRenderer {
     gl.uniform1f(s.uFieldUnits, canvasW / this.fieldW / this.scale)
     gl.uniform1f(s.uFieldGain, this.fieldGain)
     gl.uniform1f(s.uThreshold, THRESHOLD)
+    gl.uniform1f(s.uSeam, this.seams ? 1 : 0)
     gl.uniform4fv(s.uRipples, this.rippleData)
     gl.uniform4f(s.uTip, tip.x, tip.y, tip.down, tip.visible ? 1 : 0)
     gl.uniform1f(s.uDark, this.dark)

@@ -98,6 +98,52 @@ describe('oil droplets', () => {
   })
 })
 
+/** Two droplets drifting into each other, with the given chance that their film holds. */
+function touching(stickChance: number) {
+  const r = 0.06
+  const soup = new Soup({
+    droplets: [
+      { x: -r - 0.012, y: 0, r },
+      { x: r + 0.012, y: 0, r },
+    ],
+    stickChance,
+  })
+  const { x, vx, count } = soup.oil
+  for (let i = 0; i < count; i++) vx[i] = (x[i]! < 0 ? 1 : -1) * 0.04 * STEP
+  return soup
+}
+
+describe('soup film between droplets', () => {
+  it('can hold two touching droplets apart along a seam', () => {
+    const soup = touching(1)
+    run(soup, 3)
+    expect(soup.dropCount).toBe(2)
+    expect(soup.oil.contacts.size).toBe(1)
+    expect(soup.oil.film.some((f) => f !== 0)).toBe(true)
+  })
+
+  it('usually drains quickly so the droplets merge', () => {
+    const soup = touching(0)
+    const events = run(soup, 3)
+    expect(soup.dropCount).toBe(1)
+    expect(events.some((e) => e.type === 'merge')).toBe(true)
+  })
+
+  it('breaks when a chopstick pokes the seam', () => {
+    const soup = touching(1)
+    run(soup, 2)
+    expect(soup.dropCount).toBe(2)
+    const tip: Tip = { x: 0, y: -0.12, vx: 0, vy: 0.2, down: true }
+    const events = []
+    for (let t = 0; t < 1.5; t += STEP) {
+      tip.y += tip.vy * STEP
+      events.push(...soup.step(tip))
+    }
+    expect(soup.dropCount).toBe(1)
+    expect(events.some((e) => e.type === 'merge')).toBe(true)
+  })
+})
+
 describe('chopstick', () => {
   it('drags a whole droplet along when moved slowly (oil wets it)', () => {
     const soup = drag(0.5)

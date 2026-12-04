@@ -15,6 +15,15 @@ export const SOUP = {
   swirl: 0.03,
   /** Droplets smaller than this many particles don't count (stray specks). */
   minDroplet: 3,
+  /**
+   * Chance that two touching droplets stick together instead of merging: the
+   * soup film between them holds until a chopstick pokes the seam.
+   */
+  stickChance: 0.35,
+  /** How long (s) a sticky film holds on its own. */
+  stickLife: [5, 12],
+  /** How long (s) any other film takes to drain before the droplets merge. */
+  drainLife: [0.08, 0.3],
 } as const
 
 /** Small deterministic PRNG so a bowl can be reproduced from a seed. */
@@ -52,7 +61,12 @@ export function dropletPoints({ x, y, r }: Droplet, out: number[] = []) {
   return out
 }
 
-export interface BowlOptions {
+export interface FilmOptions {
+  /** Overrides SOUP.stickChance. */
+  stickChance?: number
+}
+
+export interface BowlOptions extends FilmOptions {
   seed: number
   count?: number
   /** Sum of droplet r²; the final merged droplet has radius ≈ sqrt(totalArea). */
@@ -92,9 +106,16 @@ export class Soup {
   private steps = 0
   private prevLabels: Int32Array
   private sizes: Int32Array
+  /** Films between touching droplets: key from OilSim.contacts → seconds left. */
+  private films = new Map<number, number>()
+  private rand: () => number
 
-  constructor(opts: BowlOptions | { droplets: Droplet[] }) {
+  private stickChance: number
+
+  constructor(opts: BowlOptions | ({ droplets: Droplet[] } & FilmOptions)) {
+    this.stickChance = opts.stickChance ?? SOUP.stickChance
     const droplets = 'droplets' in opts ? opts.droplets : pourDroplets(opts)
+    this.rand = mulberry32(('seed' in opts ? opts.seed : 1) ^ 0x5eed)
     const points: number[] = []
     for (const d of droplets) dropletPoints(d, points)
     this.oil = new OilSim(points)
@@ -124,10 +145,35 @@ export class Soup {
     this.oil.step(tip, this.water)
 
     if (this.steps % 6 !== 0) return []
+    this.drainFilms(STEP * 6)
     this.oil.label()
     const events = this.diffLabels()
     this.prevLabels.set(this.oil.labels)
     return events
+  }
+
+  /** Ages the films between touching droplets and merges those that have drained. */
+  private drainFilms(dt: number) {
+    const { oil, films, rand } = this
+    const n = oil.count
+    for (const key of films.keys()) if (!oil.contacts.has(key)) films.delete(key)
+    for (const key of oil.contacts) {
+      const a = Math.floor(key / n)
+      const b = key % n
+      // A piece that has just torn off slides away from its parent.
+      if (oil.isYoung(a) || oil.isYoung(b)) continue
+      let left = films.get(key)
+      if (left === undefined) {
+        const [lo, hi] = rand() < this.stickChance ? SOUP.stickLife : SOUP.drainLife
+        left = lo + rand() * (hi - lo)
+      }
+      left -= dt
+      if (left > 0) films.set(key, left)
+      else {
+        films.delete(key)
+        oil.fuse(a, b)
+      }
+    }
   }
 
   private countDroplets(labels: Int32Array) {
