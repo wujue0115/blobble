@@ -19,7 +19,7 @@ export const SOUP = {
    * Chance that two touching droplets stick together instead of merging: the
    * soup film between them holds until a chopstick pokes the seam.
    */
-  stickChance: 0.35,
+  stickChance: 0.4,
   /** How long (s) a sticky film holds on its own. */
   stickLife: [5, 12],
   /** How long (s) any other film takes to drain before the droplets merge. */
