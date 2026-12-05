@@ -5,7 +5,7 @@ import { useTheme } from '@/composables/theme'
 import SharePanel from '@/components/SharePanel.vue'
 import SoupBowl from '@/components/SoupBowl.vue'
 import TimeHistogram from '@/components/TimeHistogram.vue'
-import { MIN_SAMPLE, beatenShare, formatShare } from '@/game/standing'
+import { MIN_SAMPLE, formatShare } from '@/game/standing'
 import { formatTime, useGameStore } from '@/stores/game'
 
 const game = useGameStore()
@@ -39,23 +39,17 @@ const challengeVerdict = computed(() => {
   return `朋友只花了 ${formatTime(c)}`
 })
 
-/** The server counts finishes per whole second. */
+/** The chart counts finishes per whole second. */
 const finalSec = computed(() => (game.finalTime === null ? null : Math.floor(game.finalTime / 1000)))
 
 /** Share of every finish so far that this run, and the best run, beat. */
-const beaten = computed(() =>
-  game.histogram && finalSec.value !== null ? beatenShare(game.histogram, finalSec.value) : null,
-)
-const bestBeaten = computed(() =>
-  game.histogram && game.bestTime !== null
-    ? beatenShare(game.histogram, Math.floor(game.bestTime / 1000))
-    : null,
-)
+const beaten = computed(() => game.standing?.beaten ?? null)
+const bestBeaten = computed(() => game.standing?.bestBeaten ?? null)
 
 /** Finishes counted so far, while still too few to rank against. */
 const tooFew = computed(() => {
-  if (!game.histogram || beaten.value !== null) return null
-  return game.histogram.reduce((s, [, c]) => s + c, 0)
+  if (!game.standing || beaten.value !== null) return null
+  return game.standing.histogram.reduce((s, [, c]) => s + c, 0)
 })
 
 const resultNote = computed(() => {
@@ -180,9 +174,9 @@ onBeforeUnmount(() => {
         <p class="score">
           <span class="num">{{ elapsedText }}</span>
         </p>
-        <template v-if="beaten !== null && game.histogram && finalSec !== null">
+        <template v-if="beaten !== null && game.standing && finalSec !== null">
           <p class="standing">贏過 {{ formatShare(beaten) }} 的對局</p>
-          <TimeHistogram :histogram="game.histogram" :mark="finalSec" />
+          <TimeHistogram :histogram="game.standing.histogram" :mark="finalSec" />
         </template>
         <p v-else-if="tooFew !== null" class="standing">
           目前共 {{ tooFew }} 局，滿 {{ MIN_SAMPLE }} 局後顯示排名

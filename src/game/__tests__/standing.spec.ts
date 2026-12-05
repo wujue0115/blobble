@@ -5,6 +5,8 @@ import {
   binHistogram,
   formatShare,
   isHistogram,
+  isStanding,
+  tallyAt,
   type Histogram,
 } from '../standing'
 
@@ -18,19 +20,33 @@ const sample: Histogram = [
 
 describe('beatenShare', () => {
   it('counts slower finishes and half the ties', () => {
-    expect(beatenShare(sample, 20)).toBe((6 + 4 + 8 / 2) / 20)
-    expect(beatenShare(sample, 15)).toBe(18 / 20)
-    expect(beatenShare(sample, 5)).toBe(1)
-    expect(beatenShare(sample, 99)).toBe(0)
-  })
-
-  it('treats anything past the cap as the last bucket', () => {
-    const h: Histogram = [...sample, [MAX_SEC, 2]]
-    expect(beatenShare(h, MAX_SEC + 500)).toBe(1 / 22)
+    expect(beatenShare({ total: 20, slower: 10, tied: 8 })).toBe((10 + 8 / 2) / 20)
+    expect(beatenShare({ total: 20, slower: 20, tied: 0 })).toBe(1)
+    expect(beatenShare({ total: 20, slower: 0, tied: 0 })).toBe(0)
   })
 
   it('says nothing while there are too few finishes', () => {
-    expect(beatenShare([[10, 3]], 5)).toBeNull()
+    expect(beatenShare({ total: 3, slower: 3, tied: 0 })).toBeNull()
+  })
+})
+
+describe('tallyAt', () => {
+  it('adds the finishes a whole second slower to those slower within the second', () => {
+    // 20 s holds 8 finishes; 3 of them were slower than 20.250 s, 1 took exactly that.
+    expect(tallyAt(sample, 20_250, { slower: 3, tied: 1 })).toEqual({
+      total: 20,
+      slower: 6 + 4 + 3,
+      tied: 1,
+    })
+  })
+
+  it('ranks times past the cap in the last second', () => {
+    const h: Histogram = [...sample, [MAX_SEC, 2]]
+    expect(tallyAt(h, MAX_SEC * 1000 + 5000, { slower: 0, tied: 2 })).toEqual({
+      total: 22,
+      slower: 0,
+      tied: 2,
+    })
   })
 })
 
@@ -63,6 +79,20 @@ describe('binHistogram', () => {
     const { bins, markIndex } = binHistogram([], 42)
     expect(bins).toHaveLength(1)
     expect(markIndex).toBe(0)
+  })
+})
+
+describe('isStanding', () => {
+  it('accepts a histogram with two shares, each null or 0–1', () => {
+    expect(isStanding({ histogram: sample, beaten: 0.5, bestBeaten: null })).toBe(true)
+    for (const bad of [
+      null,
+      { histogram: sample, beaten: 0.5 },
+      { histogram: sample, beaten: 2, bestBeaten: null },
+      { histogram: [[1]], beaten: null, bestBeaten: null },
+    ]) {
+      expect(isStanding(bad)).toBe(false)
+    }
   })
 })
 
