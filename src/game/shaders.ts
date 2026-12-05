@@ -197,9 +197,10 @@ vec4 chopsticks(vec2 p, out float shadow) {
 
   vec4 col = vec4(0.0);
   for (int k = 0; k < 2; k++) {
-    // The two sticks straddle the line from the tip to the hand, so the hand sits between them.
+    // The two sticks straddle the line from the tip to the hand, so the hand
+    // sits between them, with their tips side by side at the same height.
     float sk = float(k) - 0.5;
-    vec2 a = tip + side * sk * 0.035 + dir * float(k) * 0.02;
+    vec2 a = tip + vec2(sk * 0.036, 0.0);
     vec2 b = a + dir * LEN + side * sk * 0.06;
     float t;
     float d = capsule(p, a, b, 0.009, 0.022, t);
