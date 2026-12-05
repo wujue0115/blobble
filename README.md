@@ -28,7 +28,7 @@ Every kid has done it: nudge the little drops of oil floating on a bowl of soup 
 - Move slowly and the oil clings to the chopsticks and follows along. Move too fast and it tears apart, or the chopsticks slide right through it.
 - When two drops touch they usually merge quickly, but about 40% of the time a thin film of soup keeps them apart and they stick together along a seam. Poke the seam with the chopsticks to make them pop into one.
 - The bowl is done once all the oil is a single drop, and your time is shown.
-- Keyboard shortcuts: `R` for a new bowl, `D` to switch between light and dark.
+- Keyboard shortcuts: `R` for a new bowl, `D` to switch between light and dark, `M` to turn the sound off or on.
 
 ## Features
 

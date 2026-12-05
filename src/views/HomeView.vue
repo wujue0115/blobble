@@ -86,6 +86,7 @@ function skipToFinish() {
 function onKey(e: KeyboardEvent) {
   if (sharing.value) return
   if (e.key === 'r' || e.key === 'R') game.newBowl()
+  if (e.key === 'm' || e.key === 'M') game.muted = !game.muted
   if (e.key === 'd' || e.key === 'D') toggleTheme()
 }
 
@@ -138,6 +139,14 @@ onBeforeUnmount(() => {
           @click="skipToFinish"
         >
           跳過
+        </button>
+        <button
+          class="icon"
+          :aria-label="game.muted ? '開啟音效' : '關閉音效'"
+          :title="game.muted ? '開啟音效 (M)' : '關閉音效 (M)'"
+          @click="game.muted = !game.muted"
+        >
+          <AppIcon :name="game.muted ? 'muted' : 'sound'" />
         </button>
         <button
           class="icon"

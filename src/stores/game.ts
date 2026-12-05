@@ -4,9 +4,9 @@ import { reportFinish } from '@/game/report'
 import type { Standing } from '@/game/standing'
 
 const BEST_KEY = 'blobble:best-ms'
-// Scores used to be stroke counts, and sound could be muted; drop the old settings.
+const MUTE_KEY = 'blobble:muted'
+// Scores used to be stroke counts; drop the old record.
 localStorage.removeItem('blobble:best-strokes')
-localStorage.removeItem('blobble:muted')
 // Best times used to be whole seconds; carry the old one over.
 const oldBest = Number(localStorage.getItem('blobble:best-time'))
 if (oldBest && !localStorage.getItem(BEST_KEY)) localStorage.setItem(BEST_KEY, String(oldBest * 1000))
@@ -61,6 +61,7 @@ export const useGameStore = defineStore('game', () => {
   const blobCount = ref(0)
   const startedAt = ref<number | null>(null)
   const finishedAt = ref<number | null>(null)
+  const muted = ref(localStorage.getItem(MUTE_KEY) === '1')
   /** Fastest finish, in milliseconds. */
   const bestTime = ref<number | null>(Number(localStorage.getItem(BEST_KEY)) || null)
   /** Where this finish stands among every player's, from the server; null until it answers. */
@@ -74,6 +75,8 @@ export const useGameStore = defineStore('game', () => {
       ? Math.floor(finishedAt.value - startedAt.value)
       : null,
   )
+
+  watch(muted, (value) => localStorage.setItem(MUTE_KEY, value ? '1' : '0'))
 
   // Keep the address bar pointing at the bowl on screen, so copying it shares this bowl.
   watch(
@@ -123,6 +126,7 @@ export const useGameStore = defineStore('game', () => {
     blobCount,
     startedAt,
     finishedAt,
+    muted,
     bestTime,
     standing,
     isStarted,

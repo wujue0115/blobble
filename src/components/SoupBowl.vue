@@ -21,6 +21,7 @@ const game = useGameStore()
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 
 const audio = new SoupAudio()
+audio.muted = game.muted
 
 let renderer: SoupRenderer | null = null
 let soup = new Soup({ seed: game.seed })
@@ -215,6 +216,10 @@ onBeforeUnmount(() => {
 })
 
 watch(() => game.seed, pourNewBowl)
+watch(
+  () => game.muted,
+  (m) => (audio.muted = m),
+)
 </script>
 
 <template>
