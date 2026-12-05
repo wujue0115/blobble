@@ -159,6 +159,19 @@ function updatePointer(e: PointerEvent) {
   pointer.y = hand.y - STICK_DIR.y * GRIP
 }
 
+/**
+ * Browsers only let audio start from a click, a key or a finger lifting off
+ * the screen (a touch going down doesn't count), so the first stroke on a
+ * phone can't start it. Try again on each of those, anywhere on the page,
+ * until it runs.
+ */
+const AUDIO_GESTURES = ['pointerup', 'touchend', 'keydown'] as const
+function unlockAudio() {
+  if (audio.unlock()) {
+    for (const type of AUDIO_GESTURES) window.removeEventListener(type, unlockAudio, true)
+  }
+}
+
 function onPointerDown(e: PointerEvent) {
   if (pointer.down) return
   audio.unlock()
@@ -206,12 +219,14 @@ onMounted(() => {
   resizeObserver.observe(canvas)
   game.blobCount = soup.dropCount
   frameId = requestAnimationFrame(frame)
+  for (const type of AUDIO_GESTURES) window.addEventListener(type, unlockAudio, true)
 })
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frameId)
   resizeObserver?.disconnect()
   renderer?.dispose()
+  for (const type of AUDIO_GESTURES) window.removeEventListener(type, unlockAudio, true)
   audio.dispose()
 })
 
