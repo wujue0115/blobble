@@ -1,7 +1,11 @@
 export const MAX_RIPPLES = 16
 
-/** Unit vector from the chopstick tip back towards the hand, in bowl units (y up). */
-export const STICK_DIR = { x: 0.62 / Math.hypot(0.62, 0.78), y: -0.78 / Math.hypot(0.62, 0.78) }
+/**
+ * Unit vector from the chopstick tip back towards the hand, in bowl units (y
+ * up). Close to upright, so the tip sits only a little left of the hand and
+ * still reaches the right edge of the soup when the bowl nearly fills a phone.
+ */
+export const STICK_DIR = { x: 0.25 / Math.hypot(0.25, 0.97), y: -0.97 / Math.hypot(0.25, 0.97) }
 /** Distance from the chopstick tip to the hand under the pointer, in bowl units. */
 export const GRIP = 0.72
 
