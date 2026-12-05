@@ -39,9 +39,6 @@ const challengeVerdict = computed(() => {
   return `朋友只花了 ${formatTime(c)}`
 })
 
-/** The chart counts finishes per whole second. */
-const finalSec = computed(() => (game.finalTime === null ? null : Math.floor(game.finalTime / 1000)))
-
 /** Share of every finish so far that this run, and the best run, beat. */
 const beaten = computed(() => game.standing?.beaten ?? null)
 const bestBeaten = computed(() => game.standing?.bestBeaten ?? null)
@@ -49,7 +46,7 @@ const bestBeaten = computed(() => game.standing?.bestBeaten ?? null)
 /** Finishes counted so far, while still too few to rank against. */
 const tooFew = computed(() => {
   if (!game.standing || beaten.value !== null) return null
-  return game.standing.histogram.reduce((s, [, c]) => s + c, 0)
+  return game.standing.total
 })
 
 const resultNote = computed(() => {
@@ -174,9 +171,11 @@ onBeforeUnmount(() => {
         <p class="score">
           <span class="num">{{ elapsedText }}</span>
         </p>
-        <template v-if="beaten !== null && game.standing && finalSec !== null">
+        <template
+          v-if="beaten !== null && game.standing?.bins.length && game.finalTime !== null"
+        >
           <p class="standing">贏過 {{ formatShare(beaten) }} 的對局</p>
-          <TimeHistogram :histogram="game.standing.histogram" :mark="finalSec" />
+          <TimeHistogram :bins="game.standing.bins" :mark="game.finalTime" />
         </template>
         <p v-else-if="tooFew !== null" class="standing">
           目前共 {{ tooFew }} 局，滿 {{ MIN_SAMPLE }} 局後顯示排名

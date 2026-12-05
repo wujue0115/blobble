@@ -27,6 +27,12 @@ export function formatSeconds(seconds: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** Milliseconds as m:ss.t, rounded down to the tenth. */
+export function formatTenths(ms: number) {
+  const t = Math.floor(ms / 100)
+  return `${formatSeconds(t / 10)}.${t % 10}`
+}
+
 /** Milliseconds as m:ss.mmm. */
 export function formatTime(ms: number) {
   const t = Math.floor(ms)

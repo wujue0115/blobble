@@ -1,9 +1,12 @@
 import {
+  BUCKETS,
+  BUCKET_MS,
   MAX_MS,
   MIN_MS,
   beatenShare,
+  binCounts,
+  bucketOf,
   tallyAt,
-  type Histogram,
   type Standing,
 } from '../game/standing'
 
@@ -18,14 +21,14 @@ const isWholeMs = (v: unknown): v is number =>
 
 /**
  * POST { ms, best? } counts one finish and answers with the share of finishes
- * it beat (and `best` beat), plus the per-second histogram for the chart.
- * Times that are too fast, and finishes over the per-address rate limit, are
- * not counted but are still ranked, so the page never has to care. Pages from
+ * it beat (and `best` beat), plus the bars of a chart of the spread. Times
+ * that are too fast, and finishes over the per-address rate limit, are not
+ * counted but are still ranked, so the page never has to care. Pages from
  * before milliseconds send { sec }; that counts at the middle of the second.
  *
- * D1 bills rows read, so nothing scans the per-millisecond table: the
- * per-second one (at most ~600 rows) ranks a time down to its second, and
- * only that second's rows of the per-millisecond one break the tie.
+ * D1 bills rows read, so the counts per tenth of a second live in one row (a
+ * JSON array): reading it ranks a time down to its tenth and draws the chart,
+ * and only that tenth's rows of the per-millisecond table break the tie.
  */
 async function finish(request: Request, env: Env) {
   let body: { ms?: unknown; best?: unknown; sec?: unknown }
@@ -44,48 +47,51 @@ async function finish(request: Request, env: Env) {
     counted = (await env.FINISH_LIMIT.limit({ key: ip })).success
   }
 
-  /** Finishes in the same second as `t` that were slower or took the same millisecond. */
-  const inSecond = (t: number) => {
-    const capped = Math.min(t, MAX_MS)
-    const from = Math.floor(capped / 1000) * 1000
+  /** Finishes in the same bucket as `t` that were slower or took the same millisecond. */
+  const inBucket = (t: number) => {
+    const from = bucketOf(t) * BUCKET_MS
     return env.DB.prepare(
       `SELECT COALESCE(SUM(CASE WHEN milliseconds > ?1 THEN count END), 0) AS slower,
               COALESCE(SUM(CASE WHEN milliseconds = ?1 THEN count END), 0) AS tied
          FROM histogram_milliseconds
         WHERE milliseconds BETWEEN ?2 AND ?3`,
-    ).bind(capped, from, from + 999)
+    ).bind(Math.min(t, MAX_MS), from, from + BUCKET_MS - 1)
   }
-  const capped = Math.min(ms, MAX_MS)
   // One batch is one transaction, so the two tables always count the same finishes.
   const writes = counted
     ? [
+        // The JSON path is built here: D1 binds numbers as reals, and '$[312.0]' is no path.
         env.DB.prepare(
-          `INSERT INTO histogram_seconds (seconds, count) VALUES (?, 1)
-             ON CONFLICT(seconds) DO UPDATE SET count = count + 1`,
-        ).bind(Math.floor(capped / 1000)),
+          `UPDATE histogram_deciseconds
+              SET counts = json_set(counts, ?1, json_extract(counts, ?1) + 1)
+            WHERE id = 1`,
+        ).bind(`$[${bucketOf(ms)}]`),
         env.DB.prepare(
           `INSERT INTO histogram_milliseconds (milliseconds, count) VALUES (?, 1)
              ON CONFLICT(milliseconds) DO UPDATE SET count = count + 1`,
-        ).bind(capped),
+        ).bind(Math.min(ms, MAX_MS)),
       ]
     : []
   const results = (
     await env.DB.batch([
       ...writes,
-      env.DB.prepare('SELECT seconds, count FROM histogram_seconds ORDER BY seconds'),
-      inSecond(ms),
-      ...(best === null ? [] : [inSecond(best)]),
+      env.DB.prepare('SELECT counts FROM histogram_deciseconds WHERE id = 1'),
+      inBucket(ms),
+      ...(best === null ? [] : [inBucket(best)]),
     ])
   ).slice(writes.length)
 
-  type Row = { seconds: number; count: number }
-  type InSecondRow = { slower: number; tied: number }
-  const histogram: Histogram = (results[0]!.results as Row[]).map((r) => [r.seconds, r.count])
+  type InBucketRow = { slower: number; tied: number }
+  const row = (results[0]!.results as { counts: string }[])[0]
+  const counts: number[] = row ? JSON.parse(row.counts) : Array.from({ length: BUCKETS }, () => 0)
   const share = (t: number | null, i: number) =>
-    t === null
-      ? null
-      : beatenShare(tallyAt(histogram, t, (results[i]!.results as InSecondRow[])[0]!))
-  const standing: Standing = { histogram, beaten: share(ms, 1), bestBeaten: share(best, 2) }
+    t === null ? null : beatenShare(tallyAt(counts, t, (results[i]!.results as InBucketRow[])[0]!))
+  const standing: Standing = {
+    total: counts.reduce((s, c) => s + c, 0),
+    bins: binCounts(counts),
+    beaten: share(ms, 1),
+    bestBeaten: share(best, 2),
+  }
   return json({ ...standing, counted })
 }
 

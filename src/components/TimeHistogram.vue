@@ -1,21 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { binHistogram, type Histogram } from '@/game/standing'
-import { formatSeconds } from '@/stores/game'
+import { binIndex, type Bin } from '@/game/standing'
+import { formatSeconds, formatTenths } from '@/stores/game'
 
 const props = defineProps<{
-  histogram: Histogram
-  /** Seconds of the run to highlight. */
+  bins: Bin[]
+  /** ms of the run to highlight. */
   mark: number
 }>()
 
-const chart = computed(() => binHistogram(props.histogram, props.mark))
-const peak = computed(() => Math.max(1, ...chart.value.bins.map((b) => b.count)))
-const last = computed(() => chart.value.bins.at(-1)!)
+const markIndex = computed(() => binIndex(props.bins, props.mark))
+const peak = computed(() => Math.max(1, ...props.bins.map((b) => b.count)))
+const first = computed(() => props.bins[0]!)
+const last = computed(() => props.bins.at(-1)!)
 
-function binLabel(from: number, to: number, isLast: boolean) {
-  if (isLast) return `${formatSeconds(from)} 以上`
-  return to - from === 1 ? formatSeconds(from) : `${formatSeconds(from)}–${formatSeconds(to - 1)}`
+/** Whole seconds when the bars are whole seconds wide, tenths otherwise. */
+const format = (ms: number) =>
+  (first.value.to - first.value.from) % 1000 === 0 ? formatSeconds(ms / 1000) : formatTenths(ms)
+
+function binLabel(bin: Bin, i: number) {
+  const n = props.bins.length
+  if (n > 1 && i === 0) return `${format(bin.to)} 以內`
+  if (n > 1 && i === n - 1) return `${format(bin.from)} 以上`
+  return `${format(bin.from)}–${format(bin.to)}`
 }
 </script>
 
@@ -23,21 +30,21 @@ function binLabel(from: number, to: number, isLast: boolean) {
   <figure class="histogram">
     <div class="bars" role="img" aria-label="所有對局的完成時間分布，深色長條是這一局">
       <div
-        v-for="(bin, i) in chart.bins"
+        v-for="(bin, i) in bins"
         :key="bin.from"
         class="slot"
-        :title="`${binLabel(bin.from, bin.to, i === chart.bins.length - 1)}：${bin.count} 局`"
+        :title="`${binLabel(bin, i)}：${bin.count} 局`"
       >
         <span
           class="bar"
-          :class="{ mine: i === chart.markIndex }"
+          :class="{ mine: i === markIndex }"
           :style="{ height: `${(bin.count / peak) * 100}%` }"
         />
       </div>
     </div>
     <figcaption class="axis">
-      <span>{{ formatSeconds(chart.bins[0]!.from) }}</span>
-      <span>{{ formatSeconds(last.from) }}+</span>
+      <span>{{ format(first.from) }}</span>
+      <span>{{ format(last.from) }}+</span>
     </figcaption>
   </figure>
 </template>
