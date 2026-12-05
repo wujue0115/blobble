@@ -7,14 +7,10 @@ export class SoupAudio {
   private lastPlop = 0
   muted = false
 
-  /**
-   * Call from a pointer/keyboard handler: browsers only allow audio after a
-   * gesture. Returns true once audio is running.
-   */
+  /** Call from a pointer/keyboard handler: browsers only allow audio after a gesture. */
   unlock() {
     if (!this.ctx) this.ctx = new AudioContext()
     if (this.ctx.state === 'suspended') void this.ctx.resume()
-    return this.ctx.state === 'running'
   }
 
   private ready() {

@@ -61,7 +61,12 @@ export const useGameStore = defineStore('game', () => {
   const blobCount = ref(0)
   const startedAt = ref<number | null>(null)
   const finishedAt = ref<number | null>(null)
-  const muted = ref(localStorage.getItem(MUTE_KEY) === '1')
+  /**
+   * Sound starts off: a phone only lets a page play audio once a finger has
+   * lifted, so the first stroke would be silent anyway. Turning it on is a
+   * tap, which also lets the audio start, and the choice is remembered.
+   */
+  const muted = ref(localStorage.getItem(MUTE_KEY) !== '0')
   /** Fastest finish, in milliseconds. */
   const bestTime = ref<number | null>(Number(localStorage.getItem(BEST_KEY)) || null)
   /** Where this finish stands among every player's, from the server; null until it answers. */
